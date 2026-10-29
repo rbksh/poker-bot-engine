@@ -1,0 +1,275 @@
+# nlhe-bot: tournament No-Limit Hold'em agent
+
+Rust core (bitboard evaluator, parallel Monte Carlo equity, MCCFR subgame solver) behind
+PyO3, with a Python front end for state, ICM, opponent modelling and time control. A pure-Python
+mirror of the core (`_core_py.py`) has the identical API. It is the executable spec, the test
+oracle, and the fallback when the sandbox rejects native extensions.
+
+## Directory structure
+
+```
+poker-bot-engine-comp/
+├── engine/                      Rust crate -> Python extension `nlhe_core` (PyO3 0.23, abi3-py39)
+│   ├── Cargo.toml               rayon; pyo3 behind the `python` feature (cargo test runs without Python)
+│   ├── pyproject.toml           maturin build
+│   └── src/
+│       ├── lib.rs               FFI: arg validation, GIL release (allow_threads), module init
+│       ├── cards.rs             bitboard + id-set masks, xoshiro256++ RNG, weighted-range sampler
+│       ├── eval.rs              table-free 5–7 card evaluator on 4×13-bit suit lanes
+│       ├── equity.rs            chunked, deterministic, rayon-parallel MC equity vs N ranges
+│       └── mccfr.rs             external-sampling MCCFR, RM+, linear averaging, arena infosets
+├── python/nlhe_bot/
+│   ├── engine.py                backend selector (NLHE_BACKEND=rust|python, auto-fallback)
+│   ├── _core_py.py              reference implementation of nlhe_core (same signatures)
+│   ├── protocol.py   [L1]       the only wire-format-aware module: from_raw / to_raw
+│   ├── state.py      [L2]       hand reconstruction, positions, event → model/range updates
+│   ├── ranges.py     [L2]       Bayesian 1326-combo ranges, quantile likelihoods
+│   ├── cards.py                 169-class / 1326-combo indexing
+│   ├── preflop.py    [L4]       compressed preflop table (format + O(1) lookup)
+│   ├── pushfold.py   [L4]       ICM push/fold Nash (fictitious play, exact card removal)
+│   ├── strategy.py   [L4]       router + exploitation tilt
+│   ├── opponent.py   [L4]       Dirichlet-categorical opponent model
+│   ├── icm.py        [L5]       Malmuth–Harville exact DP + exponential-race quadrature
+│   ├── controls.py   [L5]       config, time manager, legalizer, failsafe
+│   ├── telemetry.py  [L6]       JSONL decision log, counters, latency percentiles
+│   └── agent.py                 Agent: wires L1→L6, exception-proof act()
+├── assets/                      generated: preflop_equity.npy (169×169), hand_rank.json, preflop.bin
+├── tools/gen_tables.py          equity matrix + hand ranking (Rust: seconds; Python: ~3 min)
+├── tools/gen_preflop.py         preflop.bin from baseline or solver CSVs (--import DIR)
+├── sim/local_sim.py             strict dealer (side pots, min-raise rules), cash/HU/SNG runners
+└── tests/                       evaluator vs brute force, equity, MCCFR, ICM, push/fold, e2e legality
+```
+
+## Build & run
+
+```bash
+pip install numpy maturin
+cd engine && python -m maturin build --release && pip install target/wheels/nlhe_core-*.whl
+cd engine && cargo test --release --no-default-features                             # Rust unit tests, no Python needed
+python -m unittest discover -s tests                     # uses Rust if importable, else Python
+NLHE_BACKEND=python python -m unittest discover -s tests
+python tools/gen_tables.py && python tools/gen_preflop.py   # regenerate assets (already committed)
+python sim/local_sim.py --mode hu --opponent station --hands 300
+python sim/local_sim.py --mode sng --tournaments 5
+python tools/bench.py                                      # Rust vs Python speed
+```
+
+Do not build with `-C target-cpu=native` unless the build machine *is* the scoring machine. An
+unsupported instruction raises SIGILL and the agent dies on its first hand. `x86-64-v3` is a safe
+middle ground if the host is known to be AVX2-capable.
+
+## The 6 layers
+
+| # | Layer | Module(s) | Hot-path cost |
+|---|---|---|---|
+| 1 | Protocol | `protocol.py` | dict → dataclasses, O(players + history) |
+| 2 | State | `state.py`, `ranges.py` | O(1326) per new action event (numpy) |
+| 3 | Equity | `eval.rs`, `equity.rs` | ~25 int ops/eval, rayon over 1024-sample chunks |
+| 4 | Strategy | `strategy.py`, `mccfr.rs`, `preflop.py`, `pushfold.py`, `opponent.py` | table O(1); push/fold ~15 ms; MCCFR = time budget |
+| 5 | Controls | `icm.py`, `controls.py` | ICM curve 17 points × O(n·m·Q) |
+| 6 | Telemetry | `telemetry.py` | ring buffer + buffered JSONL; never touches stdio |
+
+Data flow per decision: `raw → from_raw → HandState.observe (new events → Dirichlet counts and range
+reweighting) → Strategy.decide → legalize → to_raw`. Every stage after `from_raw` sits inside a
+`try`. Any exception becomes check/fold and increments `failsafe`. A crash or timeout forfeits
+more than a passive action costs.
+
+### FFI, memory, threads
+
+* **Boundary shape.** Only flat Python primitives cross the FFI: `list[int]` cards, `list[tuple[int,int,float]]`
+  ranges, floats. PyO3 converts them to `Vec`s once, and no Python object is touched inside the
+  solve. Results come back as one tuple `(actions, probs, nodes)`. One FFI call per decision keeps
+  boundary overhead in the microseconds, against solves of hundreds of milliseconds.
+* **GIL.** `equity_vs_ranges` and `mccfr_solve` run inside `py.allow_threads`, so the interpreter
+  stays live (watchdogs, telemetry flush) while rayon saturates the cores.
+* **Threads.** One global rayon pool, sized once with `nlhe_core.init_threads(n)`. MCCFR runs one
+  independent solver per worker with its own RNG and its own infoset table, so there are no locks,
+  no atomics and no false sharing. Average-strategy accumulators are summed at the end (an ensemble
+  of independent MCCFR runs). Equity uses fixed 1024-sample chunks seeded from `(seed, chunk)`, so
+  results are bit-reproducible regardless of thread count.
+* **Memory.** Infosets live in an arena `Vec<Node>`: 68 B each (`u8` action count, `[f32; 8]` regrets,
+  `[f32; 8]` strategy sums), indexed by a `HashMap<u64, u32>` with an identity hasher (keys are
+  already splitmix64-mixed). The traversal itself allocates nothing: actions, σ and child values are
+  stack arrays of `MAX_A = 8`. The arena can reallocate during recursion, so nodes are re-borrowed
+  by index after child calls, never held by reference across them.
+* **Hash collisions.** If a key reappears with a different action count, the node is reset (same
+  rule in both backends) instead of indexing out of bounds.
+
+### Bitboards
+
+Card `c` (rank = `c>>2`, suit = `c&3`) sets bit `16·suit + rank`. Each suit is a 13-bit lane:
+
+```
+suit_s  = (m >> 16s) & 0x1FFF            ranks = s0|s1|s2|s3          quads = s0&s1&s2&s3
+straight: w = (r<<1)|(r>>12&1)  (ace-low at bit 0);  w & w>>1 & w>>2 & w>>3 & w>>4 ≠ 0
+counts:   bit-sliced 2-bit adder across lanes: b1 ^= b0&s; b0 ^= s  →  trips = b0&b1, pairs = b1&~b0
+```
+
+A 5-flush among ≤7 cards leaves ≤2 other cards, so it rules out quads and full houses; the flush
+test runs first. The result word is `cat<<20 | 5 rank nibbles`, so a single integer compare
+orders any two hands. There are no lookup tables, so it doesn't evict the solver's working set
+from L1/L2 (a 2+2-style table is over 100 MB).
+
+## Postflop: real-time MCCFR
+
+**Game.** At each heads-up postflop decision we re-solve the subgame rooted at the current node.
+Inputs are both players' Bayesian ranges, effective stacks, and the bets already made on this street.
+
+**External-sampling MCCFR.** Iteration *t* samples chance (both hands card-removal-consistently,
+then the full runout) and alternates the traverser *i*. At *i*'s nodes every action is expanded.
+At opponent nodes one action is sampled from σᵗ, and σᵗ is added to the average with weight *t*:
+
+```
+σᵗ(I,a) = R⁺(I,a) / Σ_b R⁺(I,b)        (uniform if all ≤ 0)
+R(I,a)  ← max(0, R(I,a) + v(I→a) − Σ_b σᵗ(I,b)·v(I→b))       # regret-matching+
+S(I,a)  ← S(I,a) + t·σᵗ(I,a)                                   # linear averaging
+π̄(I)    = S(I,·)/ΣS(I,·)
+```
+
+**Information abstraction.**
+* Root street: each combo's EHS vs the opposing range (MC), mapped to an equal-mass percentile
+  bucket inside its own range. Ties share a bucket. Without that, identical-strength air gets
+  split across buckets and one air combo inherits a nut bucket's betting line. The test suite
+  caught exactly that bug.
+* Later streets: hand strength vs a fixed 24-combo probe of the opposing range (imperfect recall,
+  as in Pluribus).
+
+**Action abstraction.** {fold, check/call, 0.33/0.66/1.0 × pot (raises sized on the pot after
+calling), all-in}. Bets are floored at min-raise, sizes within 2% of a shove collapse into all-in,
+duplicates are removed, and raises are capped at 3 per street.
+
+**ICM inside the solver.** In ICM mode, terminal utilities come from an ICM curve, not chips (see
+below). The solver therefore finds the $EV equilibrium directly. A cEV strategy with a risk fudge
+bolted on afterwards is not the same thing.
+
+**Verified behaviour** (`tests/test_core.py::test_river_polarisation`). On a river where the hero
+holds nuts or air against a bluff-catching range, nuts bet ~100% (83% shove) and air bluffs ~40%.
+The indifference solution for a 5× pot shove is bluffs : value = 0.45 : 0.55, and the result is
+within abstraction and sampling error of that.
+
+**Multiway pots** (3+ players) don't go through CFR, because 3-player CFR has no equilibrium
+guarantee and the tree explodes. They use equity vs the joint ranges with value and pot-odds
+thresholds, with calls priced under ICM when ≥30% of the stack is at risk.
+
+## Preflop
+
+* `assets/preflop.bin` is 140 contexts (situation × hero position × opener position × 4 depth buckets)
+  × 169 classes × 4 actions in u8. That is 95 KB raw and 2.6 KB zlib. Lookup is one dict hit plus a
+  row index.
+* **The shipped contents are a baseline, not a solve.** They are built from published 6-max
+  frequency targets: hands ordered by equity vs the range they face, value 3-bets plus
+  suited-blocker bluffs taken from the bottom of the continuing range. Drop solver output in with
+  `tools/gen_preflop.py --import DIR` (CSV per context: `hand,fold,call,raise,allin`); the format
+  and lookup stay the same. This is the single highest-leverage upgrade available.
+* **≤15bb unopened → push/fold.** For each player behind, solve the heads-up ICM Nash (hero shoves,
+  they call) by fictitious play on the 169×169 equity matrix W∘E, with exact card removal
+  (`W_ij` = compatible combo pairs). This takes ~15 ms. Their call range is shrunk toward the
+  Dirichlet-observed call frequency once there is evidence. Then
+
+  `$EV(shove) = P(all fold)·V(steal) + Σ_j P(j first caller)·[e_j·V(win_j) + (1−e_j)·V(lose_j)]`.
+
+  Verified: 10bb heads-up chip-EV gives SB push 58.2% / BB call 37.4%, against published Nash
+  ≈58/37. On a bubble, the ICM calling range shrinks by more than 5 points.
+* **Facing all-in or commit-level bets** at any depth: an exact $EV call, requiring
+  `e ≥ e* = (V_fold − V_lose)/(V_win − V_lose)`, with *e* the MC equity vs the shover's Bayesian range.
+
+## ICM: cEV → $EV
+
+**Malmuth–Harville.** P(order π) = ∏ₖ s_{πₖ} / (S − Σ_{j<k} s_{πⱼ}).
+
+* `icm_exact` runs a forward DP over subsets of already-placed players, O(C(n,≤m)·n), for n ≤ 10.
+* `icm_player` handles the whole field (100+ players, ~2 ms). MH is the same as an exponential
+  race, T_j ~ Exp(s_j), where finishing earlier means a better place:
+
+  ```
+  P(place_i = k) = ∫₀¹ PoissonBinomial_{k−1}( p_j(u) ) du,     p_j(u) = 1 − (1−u)^{s_j/s_i}
+  ```
+
+  When s_j ≪ s_i the integrand has an unbounded derivative at u→1. Substituting 1−u = y^γ with
+  γ = 1/min(s_j/s_i) makes every exponent ≥ 1. With 64-point Gauss–Legendre the worst relative
+  error is 4·10⁻⁷ against the exact DP, even at 500:1 stack ratios (tested).
+
+**In the solver.** For a heads-up subgame with T = behind₀ + behind₁ + pot, every other stack is
+fixed and the deeper player's surplus is not at risk. Each terminal is fully described by
+player 0's final stack x ∈ [0, T]. We precompute, on a 17-point grid,
+
+```
+u_p(x) = ( ICM_p(stacks with x₀ = x + surplus₀, x₁ = T − x + surplus₁) − ICM_p(now) ) / λ,   λ = Σpayouts / Σchips
+```
+
+and the Rust solver interpolates linearly at each terminal. Dividing by λ puts utilities in
+"ICM chips", the same scale as cEV, so RM+ regret magnitudes are comparable with ICM on or off.
+The game is no longer zero-sum: chips lost by both players flow to the rest of the field, which
+is the whole point of ICM. MCCFR still runs on it, and the result is the risk-averse play you want.
+
+**Blind escalation** reaches the decision through three channels. (1) Effective stack in bb
+selects the regime: the table's depth buckets, then push/fold at ≤15bb. (2) Antes and blinds are
+dead money in every push/fold and all-in EV, so steals widen as levels rise. (3) ICM is always
+evaluated on current stacks, so bubble factors move as stacks shrink relative to the field.
+Not implemented: future-game simulation (FGS), i.e. the cost of blinding down over the next orbits.
+
+```python
+def dollar_ev(action, state):                      # what every all-in / CFR terminal computes
+    return sum(P(outcome | action) * ICM(stacks_after(outcome)) for outcome in outcomes(action))
+# call iff e >= (ICM(fold) - ICM(lose)) / (ICM(win) - ICM(lose)); bubble factor = loss/gain
+```
+
+**Chip-scored events.** Pass no payouts, or a flat structure, and ICM switches off
+(`TournamentContext.active`). If the competition scores total chips won rather than finishing
+places, ICM *loses* money; confirm the scoring rule before enabling it.
+
+## Exploitation: Dirichlet model
+
+For each (opponent, context) ∈ {unopened, vs-open, vs-3bet, vs-shove, postflop first-to-act,
+postflop vs-bet}: θ ~ Dir(κ·b) with a GTO-ish baseline *b* and κ = 12 pseudo-observations.
+Counts decay by γ = 0.997 per hand, giving an effective memory of about 333 hands, which tracks
+bots that adapt within a session.
+
+* Posterior: E[θ_k] = (κb_k + n_k)/(κ + N), Var = m(1−m)/(κ+N+1).
+* Signal: deviate only if |z| = |m − b|/sd > 1, with weight λ = min(0.6, N/(N+κ)). This is a
+  shrinkage estimator: unexploitable at N = 0, leaning in as evidence accumulates.
+* **Ranges.** Every observed action multiplies combo weights by a likelihood over the combo's
+  strength *quantile within the current range*, with cut-points from the posterior frequencies
+  (polarised for bets, a capped band plus traps for calls). Logistic edges keep weights from ever
+  reaching zero, so a mis-specified model stays recoverable. The same rule works on every street.
+* **Policy tilt.** π′(a) ∝ (π(a) + ε·[Δₐ>0]) · exp(η·Δₐ). Δ = fold-to-bet surplus on bluffs and
+  thin value; showdown bluff rate and aggression on bluff-catcher calls. Preflop: steal wider when
+  the players behind over-fold to opens, defend wider against loose openers.
+
+## Verified vs. not
+
+Both backends pass the full suite (`python -m unittest discover -s tests`, 19/19 on Rust and on
+Python), and `cargo test --release --no-default-features` passes 6/6. Covered: evaluator vs
+brute-force 5-of-7 on 3000 hands plus edge cases plus category frequencies; equity vs exact
+enumeration (AhAs vs KdKc = 0.81255 over all 1,712,304 boards); MCCFR river polarisation and
+legal amounts; ICM exact vs textbook and quadrature vs exact; HU push/fold vs published Nash;
+ICM tightening; Dirichlet shrinkage/forgetting; range narrowing; end-to-end with zero illegal
+actions and zero failsafes.
+
+Speed (`python tools/bench.py`, 8 cores):
+
+| | Python | Rust | |
+|---|---|---|---|
+| evaluate(), one FFI call per hand | 0.39 M/s | 3.3 M/s | ×9: the boundary crossing dominates |
+| evaluator inside one Rust call | | 150 M/s | ×390: why the FFI is one call per *decision* |
+| MC equity, 20k samples | 5 calls/s | 1,550 calls/s | ×320 |
+| MCCFR, turn, 100-combo ranges | 970 it/s | 563,000 it/s | ×580 |
+
+Time control: MCCFR is *anytime*. Workers check a wall-clock deadline every 256 iterations,
+because iteration cost varies ~10× between a deep flop and a short river, so predicting an
+iteration count overshot by up to 10× (measured max 3.2 s on a 0.3 s budget; 259 ms after the fix).
+
+Local sim on Rust (1000 hands HU, 100bb, 0.3 s budget): +476 bb/100 vs a calling station,
++27 to +54 bb/100 vs the TAG bot. These are small samples against weak bots: a smoke test, not
+a strength claim.
+
+The Rust toolchain used was the GNU host (`rustup-init --default-host x86_64-pc-windows-gnu`),
+which avoids installing Visual Studio.
+
+Known limits / next steps, highest value first:
+1. Replace the baseline preflop table with real solver output (`--import`).
+2. Wire `protocol.from_raw/to_raw` to the actual competition template (the only integration point).
+3. Set `Config.time_budget` from the real per-action clock (the solver obeys it by itself).
+4. Add depth-limited solving with leaf value estimates on the flop at 100bb (the full-depth
+   re-solve is the right call for turn and river, and coarse on deep flops).
+5. Add FGS for blind-escalation pressure, and a multiway solver if multiway pots turn out common.

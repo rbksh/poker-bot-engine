@@ -1,0 +1,26 @@
+[package]
+name = "nlhe_core"
+version = "0.1.0"
+edition = "2021"
+description = "Bitboard evaluator, parallel Monte Carlo equity and MCCFR subgame solver for NLHE"
+
+[lib]
+name = "nlhe_core"
+# cdylib -> Python extension; rlib -> `cargo test` / `cargo bench` without Python.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rayon = "1.10"
+pyo3 = { version = "0.23", features = ["extension-module", "abi3-py39"], optional = true }
+
+[features]
+default = ["python"]
+python = ["dep:pyo3"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+# NOTE: no panic = "abort": PyO3 turns Rust panics into Python exceptions, which the
+# Controls layer catches and falls back from. Aborting would kill the agent process.

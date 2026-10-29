@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.5,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "nlhe_core"
+version = "0.1.0"
+requires-python = ">=3.9"
+
+[tool.maturin]
+features = ["python"]
+module-name = "nlhe_core"
+# abi3-py39 => one wheel works on CPython 3.9 .. 3.14+ (forward-compatible stable ABI).

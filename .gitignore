@@ -1,0 +1,8 @@
+# Rust build output (rebuild with: cd engine && python -m maturin build --release)
+engine/target/
+engine/Cargo.lock.bak
+# Python caches
+__pycache__/
+*.pyc
+# Local decision logs (NLHE_LOG)
+*.jsonl

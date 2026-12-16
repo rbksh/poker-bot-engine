@@ -5,6 +5,57 @@ PyO3, with a Python front end for state, ICM, opponent modelling and time contro
 mirror of the core (`_core_py.py`) has the identical API. It is the executable spec, the test
 oracle, and the fallback when the sandbox rejects native extensions.
 
+## Why this project exists
+
+In November 2026, Sequoia Capital, OpenAI and Citadel Securities ran
+[**No Limit: A Bot Building Tournament**](https://pokerbot.sequoiacap.com/) for university students
+and recent graduates. Teams of one or two had 60 minutes to build a poker bot, and then the bots
+played each other with no human involved.
+
+This repository is a personal self-test for that kind of contest: how strong, fast and reliable a
+poker bot can one person put together, and which ideas matter most when the clock is running? It is
+an independent practice project, not an official entry or starter kit.
+
+### The contest in short
+
+This summary comes from the [official rules](https://pokerbot.sequoiacap.com/rules.html):
+
+| Topic | Rule |
+|---|---|
+| Build time | 60 minutes, for a Python bot |
+| Game | A poker variant kept secret until the build phase begins |
+| Starter kit | Agent template, local simulator, ICM calculator, payout structure, blind schedule |
+| One scored tournament | 10,000 simulated sit-and-gos with 8 bots at each table |
+| One table | 2,000 starting chips, blinds from 10/20 rising every 25 hands, at most 200 hands |
+| Points | Based on finishing position; survivors at the hand limit split the remaining points by ICM |
+| Final score | Six tournaments, with later ones weighted more heavily |
+| Speed | One millisecond per decision |
+| Error or timeout | The bot automatically checks if it can, otherwise folds |
+| Environment | Isolated sandbox with no network access |
+| Opponents | Anonymous, and bot state resets at every new table |
+
+The final score $F$ combines the six tournament scores $T_1, \dots, T_6$:
+
+```math
+F = \sum_{r=1}^{6} r\, T_r
+```
+
+### How those rules relate to this design
+
+| Contest pressure | What this bot does | Status |
+|---|---|---|
+| Finishing place matters, not raw chips | Values chips with ICM | Built |
+| Any crash costs the hand | Catches every exception and checks or folds | Built |
+| Opponents are anonymous and reset | Starts from a neutral profile and learns during the table | Built |
+| The sandbox may reject compiled code | Falls back from Rust to pure Python | Built |
+| 8 players at a table | Accepts up to 9, but the preflop table is 6-max, so extra early seats play as UTG | Approximate |
+| Unknown variant | Assumes standard No-Limit Hold'em | Needs adapting on the day |
+| One millisecond per decision | Defaults to a 1 second budget, because it solves postflop spots live | **Does not meet the limit** |
+
+The last row is the important one. As configured, this bot is a study of *strong play with time to
+think*. Meeting a one-millisecond limit would mean moving the expensive solving offline and shipping
+the answers as lookup tables, as the preflop table already does.
+
 ## Directory structure
 
 ```

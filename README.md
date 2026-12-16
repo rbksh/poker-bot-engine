@@ -297,21 +297,47 @@ places, ICM *loses* money; confirm the scoring rule before enabling it.
 
 ## Exploitation: Dirichlet model
 
-For each (opponent, context) ∈ {unopened, vs-open, vs-3bet, vs-shove, postflop first-to-act,
-postflop vs-bet}: θ ~ Dir(κ·b) with a GTO-ish baseline *b* and κ = 12 pseudo-observations.
-Counts decay by γ = 0.997 per hand, giving an effective memory of about 333 hands, which tracks
-bots that adapt within a session.
+For each opponent and each context (unopened, vs-open, vs-3bet, vs-shove, postflop first-to-act,
+postflop vs-bet), the action frequencies have the prior
 
-* Posterior: E[θ_k] = (κb_k + n_k)/(κ + N), Var = m(1−m)/(κ+N+1).
-* Signal: deviate only if |z| = |m − b|/sd > 1, with weight λ = min(0.6, N/(N+κ)). This is a
-  shrinkage estimator: unexploitable at N = 0, leaning in as evidence accumulates.
-* **Ranges.** Every observed action multiplies combo weights by a likelihood over the combo's
-  strength *quantile within the current range*, with cut-points from the posterior frequencies
-  (polarised for bets, a capped band plus traps for calls). Logistic edges keep weights from ever
-  reaching zero, so a mis-specified model stays recoverable. The same rule works on every street.
-* **Policy tilt.** π′(a) ∝ (π(a) + ε·[Δₐ>0]) · exp(η·Δₐ). Δ = fold-to-bet surplus on bluffs and
-  thin value; showdown bluff rate and aggression on bluff-catcher calls. Preflop: steal wider when
-  the players behind over-fold to opens, defend wider against loose openers.
+```math
+\theta \sim \mathrm{Dir}(\kappa\, b)
+```
+
+with a GTO-ish baseline $b$ and $\kappa = 12$ pseudo-observations. Counts decay by $\gamma = 0.997$
+per hand, giving an effective memory of $1 / (1 - \gamma) \approx 333$ hands, which tracks bots that
+adapt within a session.
+
+**Posterior.** For action counts $n_k$ with $N = \sum_k n_k$, the posterior mean $m_k$ and variance are
+
+```math
+m_k = \mathbb{E}[\theta_k] = \frac{\kappa\, b_k + n_k}{\kappa + N}, \qquad
+\mathrm{Var}[\theta_k] = \frac{m_k (1 - m_k)}{\kappa + N + 1}
+```
+
+**Signal.** Deviate only if $\lvert z \rvert \gt 1$, with weight $\lambda$, where
+
+```math
+\lvert z \rvert = \frac{\lvert m - b \rvert}{\mathrm{sd}}, \qquad
+\lambda = \min\left( 0.6,\; \frac{N}{N + \kappa} \right)
+```
+
+This is a shrinkage estimator: unexploitable at $N = 0$, leaning in as evidence accumulates.
+
+**Ranges.** Every observed action multiplies combo weights by a likelihood over the combo's
+strength *quantile within the current range*, with cut-points from the posterior frequencies
+(polarised for bets, a capped band plus traps for calls). Logistic edges keep weights from ever
+reaching zero, so a mis-specified model stays recoverable. The same rule works on every street.
+
+**Policy tilt.** The policy $\pi$ is reweighted as
+
+```math
+\pi'(a) \propto \bigl( \pi(a) + \varepsilon\, \mathbf{1}[\Delta_a \gt 0] \bigr) \exp(\eta\, \Delta_a)
+```
+
+where $\Delta$ is the fold-to-bet surplus on bluffs and
+thin value; showdown bluff rate and aggression on bluff-catcher calls. Preflop: steal wider when
+the players behind over-fold to opens, defend wider against loose openers.
 
 ## Verified vs. not
 

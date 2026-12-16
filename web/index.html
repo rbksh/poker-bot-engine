@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NLHE-BOT: play a poker bot in your browser</title>
+<meta name="description" content="A No-Limit Hold'em bot with a Rust solver, running entirely in your browser. Play against it, watch it in a tournament, and read its reasoning.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111'/%3E%3Cpath d='M16 5c4 6 10 8 10 13a5 5 0 0 1-9 3l2 6h-6l2-6a5 5 0 0 1-9-3c0-5 6-7 10-13z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&display=swap">
+<link rel="stylesheet" href="css/paper.css">
+<link rel="stylesheet" href="css/exhibit.css">
+<link rel="stylesheet" href="css/table.css">
+<link rel="stylesheet" href="css/small.css">
+<script>
+  // Applied before first paint so a saved theme never flashes.
+  try { if (localStorage.theme === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
+</script>
+</head>
+<body>
+<main class="doc">
+<header class="sheet">
+  <div class="l"><span>NLHE-BOT</span><span><button class="t" id="theme" type="button">[DARK MODE]</button></span></div>
+  <div class="l"><span>NO-LIMIT HOLD'EM AGENT</span></div>
+  <div class="l"><a href="https://github.com/rbksh/poker-bot-engine">GITHUB.COM/RBKSH/POKER-BOT-ENGINE</a></div>
+  <div class="l"></div>
+  <div class="l up"><h1 class="chip solid">Presenting nlhe-bot: a poker bot you can play right here</h1></div>
+  <div class="l"></div>
+  <div class="l up"><span>The real bot runs on this page: its Python code and its Rust solver, with no server behind them. Play it heads-up, watch it in a tournament, and read how it made each decision.</span></div>
+  <div class="l"></div>
+  <div class="l up"><span>Built to train for <a href="https://pokerbot.sequoiacap.com/">No Limit</a>, the 60-minute bot building tournament. Its author was selected for the Pittsburgh regional.</span></div>
+  <div class="l"></div>
+  <div class="l c"><span>START-UP</span></div>
+  <div class="l tx"><span>PART</span><span>STATUS</span></div>
+  <div class="l tx"><span>Rust engine, as WebAssembly</span><span id="st-engine">WAITING</span></div>
+  <div class="l tx"><span>Python runtime</span><span id="st-python">WAITING</span></div>
+  <div class="l tx"><span>Bot code and tables</span><span id="st-bot">WAITING</span></div>
+  <div class="l up" role="status"><span id="st-note">First visit downloads the Python runtime. Later visits are quicker.</span></div>
+  <div class="l"></div>
+  <div class="l divider" aria-hidden="true"><span></span></div>
+  <div class="l"></div>
+  <div class="l"><span><a class="chip solid cta" href="#play">PLAY THE BOT<span class="arr" aria-hidden="true">&darr;</span></a></span></div>
+  <div class="l"></div>
+</header>
+
+<div class="screen">
+<div class="sheet">
+  <section id="play" aria-labelledby="play-title">
+    <div class="l c"><h2 id="play-title">EXHIBIT A: YOU AGAINST THE BOT</h2></div>
+    <div class="l"><span>HEADS-UP NO-LIMIT HOLD'EM, BLINDS 50/100</span><span>LIVE PLAY</span></div>
+    <div class="l"><span id="play-hand">HAND 0</span><span id="play-street">NOT DEALT</span></div>
+    <figure class="table-fig duel" id="play-table" aria-label="Poker table: you against the bot"></figure>
+    <div class="l"><span id="play-status" role="status">THE BOT IS LOADING</span></div>
+    <div class="controls" id="play-controls">
+      <button class="chip" data-act="deal" type="button" disabled>DEAL</button>
+      <button class="chip" data-act="fold" type="button" hidden>FOLD</button>
+      <button class="chip" data-act="check" type="button" hidden>CHECK</button>
+      <button class="chip" data-act="call" type="button" hidden>CALL</button>
+      <button class="chip solid" data-act="raise" type="button" hidden>RAISE</button>
+    </div>
+    <div class="sizing" id="play-sizing" hidden>
+      <label for="play-amount">RAISE TO</label>
+      <input id="play-range" type="range" aria-label="Raise size">
+      <input id="play-amount" type="number" inputmode="numeric">
+      <span><button class="t" data-size="0.5" type="button">[1/2 POT]</button><button class="t" data-size="1" type="button">[POT]</button><button class="t" data-size="all" type="button">[ALL-IN]</button></span>
+    </div>
+    <div class="l"><span>LOG</span></div>
+    <ol class="log" id="play-log" aria-label="Actions this hand" tabindex="0"></ol>
+    <div class="l"><span id="play-tally">HANDS 0</span><span id="play-net">YOUR NET: 0</span></div>
+    <div class="l"><span class="dim">STACKS RESET TO 10,000 EVERY HAND. THE BOT'S CARDS ARE SHOWN WHEN THE HAND ENDS.</span></div>
+  </section>
+  <div class="l"></div>
+  <div class="l divider" aria-hidden="true"><span></span></div>
+  <div class="l"></div>
+
+  <section id="live" aria-labelledby="live-title">
+    <div class="l c"><h2 id="live-title">EXHIBIT B: THE BOT IN A TOURNAMENT</h2></div>
+    <div class="l"><span>8 SEATS, 2,000 CHIPS EACH, TOP 3 PAID 50/30/20</span><span>LIVE PLAY</span></div>
+    <div class="l"><span>REPLAY</span><span><button class="t" id="live-play" type="button" disabled>[PLAY]</button><button class="t" id="live-next" type="button" aria-label="Next action" disabled>[&gt;]</button> SPEED
+      <button class="t" data-speed="1" type="button" aria-pressed="false">1x</button><button class="t" data-speed="4" type="button" aria-pressed="true">4x</button><button class="t" data-speed="16" type="button" aria-pressed="false">16x</button></span></div>
+    <div class="l"><span id="live-hand">HAND 0</span><span id="live-street">NOT DEALT</span></div>
+    <figure class="table-fig" id="live-table" aria-label="Tournament table with eight bots"></figure>
+    <div class="l"><span id="live-event">THE BOT IS LOADING</span><span id="live-left"></span></div>
+    <div class="l"><span id="live-tally">TOURNAMENTS 0</span><span id="live-prize"></span></div>
+    <div class="l"><span class="dim">THE SEVEN OPPONENTS ARE SIMPLE RULE-BASED BOTS. EQUAL SKILL WOULD AVERAGE A PRIZE OF 12.5.</span></div>
+  </section>
+  <div class="l"></div>
+  <div class="l divider" aria-hidden="true"><span></span></div>
+  <div class="l"></div>
+
+  <section id="why" aria-labelledby="why-title">
+    <div class="l c"><h2 id="why-title">EXHIBIT C: ONE DECISION, EXPLAINED</h2></div>
+    <div class="l"><span id="why-source">WAITING FOR A DECISION</span><span id="why-pick"></span></div>
+    <div class="why-cards" id="why-cards"></div>
+    <div class="up" id="why-method">When the bot acts, its reasoning prints here.</div>
+    <div class="bars" id="why-bars"></div>
+    <div class="l"><span id="why-chose"></span><span id="why-time"></span></div>
+    <details><summary>RAW RECORD</summary><pre id="why-raw"></pre></details>
+  </section>
+</div>
+</div>
+
+<div class="sheet">
+  <div class="l"></div>
+  <div class="l c"><h2>HOW IT WORKS</h2></div>
+  <div class="l up"><span>Is this the real bot?</span></div>
+  <div class="l up in"><span>Yes. The page loads the same Python files and the same Rust engine as the repository, compiled for the browser. A cap of 0.6 seconds per decision here, or 0.15 in the tournament, keeps play moving.</span></div>
+  <div class="l"></div>
+  <div class="l up"><span>How does it decide?</span></div>
+  <div class="l up in"><span>Before the flop it uses a table, or solves an all-in-or-fold game when stacks are short. After the flop, against one opponent, it plays the spot against itself thousands of times and uses the average strategy.</span></div>
+  <div class="l"></div>
+  <div class="l up"><span>Does it learn how I play?</span></div>
+  <div class="l up in"><span>A little. It counts how often you fold, call and raise, and leans on clear habits. It forgets everything when you close the page, and your play is never sent anywhere.</span></div>
+  <div class="l"></div>
+  <div class="l up"><span>Can it be beaten?</span></div>
+  <div class="l up in"><span>Yes. Its preflop table is a baseline and its solver groups similar hands together. Luck also decides most short sessions.</span></div>
+  <div class="l"></div>
+  <div class="l divider" aria-hidden="true"><span></span></div>
+  <div class="l"></div>
+  <div class="l up"><span>An independent project in the style of the No Limit page. Not affiliated with or endorsed by Sequoia Capital, Citadel Securities or OpenAI. Play chips only.</span></div>
+  <div class="l"><a href="https://github.com/rbksh/poker-bot-engine#readme">READ THE FULL GUIDE</a></div>
+  <div class="l"></div>
+</div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -344,7 +344,7 @@ the players behind over-fold to opens, defend wider against loose openers.
 Both backends pass the full suite (`python -m unittest discover -s tests`, 19/19 on Rust and on
 Python), and `cargo test --release --no-default-features` passes 6/6. Covered: evaluator vs
 brute-force 5-of-7 on 3000 hands plus edge cases plus category frequencies; equity vs exact
-enumeration (AhAs vs KdKc = 0.81255 over all 1,712,304 boards); MCCFR river polarisation and
+enumeration (AhAs vs KdKc $= 0.81255$ over all 1,712,304 boards); MCCFR river polarisation and
 legal amounts; ICM exact vs textbook and quadrature vs exact; HU push/fold vs published Nash;
 ICM tightening; Dirichlet shrinkage/forgetting; range narrowing; end-to-end with zero illegal
 actions and zero failsafes.
@@ -353,17 +353,17 @@ Speed (`python tools/bench.py`, 8 cores):
 
 | | Python | Rust | |
 |---|---|---|---|
-| evaluate(), one FFI call per hand | 0.39 M/s | 3.3 M/s | ×9: the boundary crossing dominates |
-| evaluator inside one Rust call | | 150 M/s | ×390: why the FFI is one call per *decision* |
-| MC equity, 20k samples | 5 calls/s | 1,550 calls/s | ×320 |
-| MCCFR, turn, 100-combo ranges | 970 it/s | 563,000 it/s | ×580 |
+| evaluate(), one FFI call per hand | 0.39 M/s | 3.3 M/s | $9\times$: the boundary crossing dominates |
+| evaluator inside one Rust call | | 150 M/s | $390\times$: why the FFI is one call per *decision* |
+| MC equity, 20k samples | 5 calls/s | 1,550 calls/s | $320\times$ |
+| MCCFR, turn, 100-combo ranges | 970 it/s | 563,000 it/s | $580\times$ |
 
 Time control: MCCFR is *anytime*. Workers check a wall-clock deadline every 256 iterations,
-because iteration cost varies ~10× between a deep flop and a short river, so predicting an
-iteration count overshot by up to 10× (measured max 3.2 s on a 0.3 s budget; 259 ms after the fix).
+because iteration cost varies $\approx 10\times$ between a deep flop and a short river, so predicting an
+iteration count overshot by up to $10\times$ (measured max 3.2 s on a 0.3 s budget; 259 ms after the fix).
 
-Local sim on Rust (1000 hands HU, 100bb, 0.3 s budget): +476 bb/100 vs a calling station,
-+27 to +54 bb/100 vs the TAG bot. These are small samples against weak bots: a smoke test, not
+Local sim on Rust (1000 hands HU, 100bb, 0.3 s budget): $+476$ bb/100 vs a calling station,
+$+27$ to $+54$ bb/100 vs the TAG bot. These are small samples against weak bots: a smoke test, not
 a strength claim.
 
 The Rust toolchain used was the GNU host (`rustup-init --default-host x86_64-pc-windows-gnu`),

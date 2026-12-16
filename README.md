@@ -4,6 +4,9 @@
 > [No Limit: A Bot Building Tournament](https://pokerbot.sequoiacap.com/), the 60-minute poker bot
 > contest run by Sequoia Capital, OpenAI and Citadel Securities. I built this project to test myself for it.
 
+**[Play against the bot in your browser](https://rbksh.github.io/poker-bot-engine/)**: no install, no
+server. The real Python agent and Rust solver run on your device.
+
 Rust core (bitboard evaluator, parallel Monte Carlo equity, MCCFR subgame solver) behind
 PyO3, with a Python front end for state, ICM, opponent modelling and time control. A pure-Python
 mirror of the core (`_core_py.py`) has the identical API. It is the executable spec, the test
@@ -499,6 +502,16 @@ The adjustment has a cap, because leaning too hard on a guess makes the bot itse
 
 ## Try it yourself
 
+The quickest way is the [live demo](https://rbksh.github.io/poker-bot-engine/): play the bot heads-up,
+watch it in an eight-seat tournament, and read its reasoning for each decision. To build the same page
+locally:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cd engine && cargo build --release --target wasm32-unknown-unknown --no-default-features && cd ..
+python tools/build_site.py --serve      # then open http://localhost:8000
+```
+
 The `learn/` folder has seven short programs, one per idea. Run them from the project folder after
 `pip install numpy`. They work without Rust, only more slowly.
 
@@ -558,6 +571,8 @@ poker-bot-engine-comp/
 │       ├── lib.rs               FFI: arg validation, GIL release (allow_threads), module init
 │       ├── cards.rs             bitboard + id-set masks, xoshiro256++ RNG, weighted-range sampler
 │       ├── eval.rs              table-free 5–7 card evaluator on 4×13-bit suit lanes
+│       ├── clock.rs             solver deadline clock, native and in the browser
+│       ├── wasm.rs              WebAssembly bindings for the browser demo
 │       ├── equity.rs            chunked, deterministic, rayon-parallel MC equity vs N ranges
 │       └── mccfr.rs             external-sampling MCCFR, RM+, linear averaging, arena infosets
 ├── python/nlhe_bot/
@@ -578,6 +593,8 @@ poker-bot-engine-comp/
 ├── assets/                      generated: preflop_equity.npy (169×169), hand_rank.json, preflop.bin
 ├── tools/gen_tables.py          equity matrix + hand ranking (Rust: seconds; Python: ~3 min)
 ├── tools/gen_preflop.py         preflop.bin from baseline or solver CSVs (--import DIR)
+├── web/                         browser demo: page, styles, and py/session.py driving the real agent
+├── tools/build_site.py          assembles the demo into _site/ (published by .github/workflows/pages.yml)
 ├── sim/local_sim.py             strict dealer (side pots, min-raise rules), cash/HU/SNG runners
 └── tests/                       evaluator vs brute force, equity, MCCFR, ICM, push/fold, e2e legality
 ```

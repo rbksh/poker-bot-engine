@@ -1,0 +1,51 @@
+# Tests the bot, builds the web demo from source, and publishes it to GitHub Pages.
+name: Web demo
+
+on:
+  push:
+    branches: [main]
+    paths: [engine/**, python/**, sim/**, assets/**, web/**, tests/**, tools/build_site.py, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Test the Rust engine
+        run: cargo test --release --no-default-features
+        working-directory: engine
+      - name: Build the engine for WebAssembly
+        run: cargo build --release --target wasm32-unknown-unknown --no-default-features
+        working-directory: engine
+      - name: Test the WebAssembly engine
+        run: node --test tests/wasm_kernel.mjs
+      - name: Test the bot and the web sessions
+        run: |
+          pip install numpy
+          python -m unittest discover -s tests
+      - run: python tools/build_site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

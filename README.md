@@ -223,19 +223,28 @@ with $e$ the MC equity vs the shover's Bayesian range.
 
 ## ICM: cEV → $EV
 
-**Malmuth–Harville.** P(order π) = ∏ₖ s_{πₖ} / (S − Σ_{j<k} s_{πⱼ}).
+**Malmuth–Harville.** For stacks $s_i$ with total $S = \sum_i s_i$, a finishing order $\pi$ has probability
 
-* `icm_exact` runs a forward DP over subsets of already-placed players, O(C(n,≤m)·n), for n ≤ 10.
-* `icm_player` handles the whole field (100+ players, ~2 ms). MH is the same as an exponential
-  race, T_j ~ Exp(s_j), where finishing earlier means a better place:
+```math
+P(\pi) = \prod_{k} \frac{s_{\pi_k}}{S - \sum_{j \lt k} s_{\pi_j}}
+```
 
-  ```
-  P(place_i = k) = ∫₀¹ PoissonBinomial_{k−1}( p_j(u) ) du,     p_j(u) = 1 − (1−u)^{s_j/s_i}
-  ```
+* `icm_exact` runs a forward DP over subsets of already-placed players, in
+  $O\left( n \sum_{k \le m} \binom{n}{k} \right)$, for $n \le 10$.
+* `icm_player` handles the whole field (100+ players, $\approx 2$ ms). MH is the same as an exponential
+  race, $T_j \sim \mathrm{Exp}(s_j)$, where finishing earlier means a better place.
 
-  When s_j ≪ s_i the integrand has an unbounded derivative at u→1. Substituting 1−u = y^γ with
-  γ = 1/min(s_j/s_i) makes every exponent ≥ 1. With 64-point Gauss–Legendre the worst relative
-  error is 4·10⁻⁷ against the exact DP, even at 500:1 stack ratios (tested).
+The exponential race gives each place probability as a one-dimensional integral:
+
+```math
+P(\mathrm{place}_i = k) = \int_{0}^{1} \mathrm{PoissonBinomial}_{k-1}\bigl( \lbrace p_j(u) \rbrace_{j \neq i} \bigr)\, du,
+\qquad p_j(u) = 1 - (1 - u)^{s_j / s_i}
+```
+
+When $s_j \ll s_i$ the integrand has an unbounded derivative as $u \to 1$. Substituting
+$1 - u = y^{\gamma}$ with $\gamma = 1 / \min_j (s_j / s_i)$ makes every exponent $\ge 1$. With 64-point
+Gauss–Legendre the worst relative error is $4 \times 10^{-7}$ against the exact DP, even at $500:1$
+stack ratios (tested).
 
 **In the solver.** For a heads-up subgame with T = behind₀ + behind₁ + pot, every other stack is
 fixed and the deeper player's surplus is not at risk. Each terminal is fully described by

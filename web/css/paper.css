@@ -1,0 +1,65 @@
+/* The page is a printed transcript: one monospace face, one weight, numbered lines. */
+:root {
+  --ink: #111; --paper: #fff; --gutter: #767676; --faint: #c9c9c9; --muted: #595959;
+  --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace;
+  --row: 27px;
+  color-scheme: light;
+}
+:root[data-theme="dark"], .screen {
+  --ink: #f2f2f2; --paper: #0a0a0a; --gutter: #858585; --faint: #3d3d3d; --muted: #a6a6a6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/var(--row) var(--mono); }
+a { color: inherit; }
+h1, h2 { font: inherit; margin: 0; }
+figure { margin: 0; }
+.doc { padding-top: 48px; }
+.sheet { max-width: 96ch; margin: 0 auto; padding: 0 24px 0 64px; }
+
+/* One row of the transcript. js/lines.js numbers every visual line, wrapped ones included. */
+.l {
+  position: relative; min-height: var(--row);
+  display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 2ch;
+}
+.l::before {
+  content: attr(data-ln); white-space: pre; position: absolute; top: 0; left: -48px; width: 28px;
+  font-size: 10px; line-height: var(--row); text-align: right; color: var(--gutter); user-select: none;
+}
+.c { justify-content: center; text-align: center; }
+.up { text-transform: uppercase; }
+.in { padding-left: 4ch; }
+.dim { color: var(--muted); }
+.tx { display: grid; grid-template-columns: 1fr 12ch; text-transform: uppercase; }
+.divider > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.divider > span::before {
+  content: "================================================================================================================================";
+}
+
+/* Bordered chips sit on the line grid; the negative margin takes back the border. */
+.chip {
+  display: inline-block; font: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--ink); border-radius: 0; padding: 0 1.5ch; margin: -1px 0;
+  text-decoration: none; cursor: pointer;
+}
+h1.chip { cursor: auto; }
+.chip.solid { background: var(--ink); color: var(--paper); }
+button.chip:hover { background: var(--ink); color: var(--paper); }
+button.chip.solid:hover { background: var(--paper); color: var(--ink); }
+.chip:disabled { opacity: .45; cursor: default; pointer-events: none; }
+.cta .arr { display: inline-block; margin-left: 1.5ch; }
+.cta:hover .arr, .cta:focus-visible .arr { animation: bob .7s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(4px); } }
+
+/* Text buttons: [LIKE THIS] */
+button.t { font: inherit; color: inherit; background: none; border: 0; padding: 0 .5ch; cursor: pointer; }
+button.t:hover:not(:disabled) { outline: 1px solid var(--ink); outline-offset: -1px; }
+button.t[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button.t:disabled { color: var(--muted); cursor: default; }
+:is(button, a, input, summary, .log):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before { animation: none !important; transition: none !important; }
+}

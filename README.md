@@ -97,16 +97,37 @@ more than a passive action costs.
 
 ### Bitboards
 
-Card `c` (rank = `c>>2`, suit = `c&3`) sets bit `16·suit + rank`. Each suit is a 13-bit lane:
+Card $c$, with $\mathrm{rank}(c) = c \gg 2$ and $\mathrm{suit}(c) = c \wedge 3$, sets bit
+$16 \cdot \mathrm{suit}(c) + \mathrm{rank}(c)$ of the mask $m$. Each suit is a 13-bit lane. Below,
+$\wedge$, $\vee$, $\oplus$ and $\neg$ are bitwise AND, OR, XOR and NOT, and $\ll$, $\gg$ are shifts.
 
-```
-suit_s  = (m >> 16s) & 0x1FFF            ranks = s0|s1|s2|s3          quads = s0&s1&s2&s3
-straight: w = (r<<1)|(r>>12&1)  (ace-low at bit 0);  w & w>>1 & w>>2 & w>>3 & w>>4 ≠ 0
-counts:   bit-sliced 2-bit adder across lanes: b1 ^= b0&s; b0 ^= s  →  trips = b0&b1, pairs = b1&~b0
+Suit lanes, rank union and quads:
+
+```math
+s_i = (m \gg 16i) \wedge \mathtt{0x1FFF}, \qquad
+r = \bigvee_{i=0}^{3} s_i, \qquad
+\mathrm{quads} = \bigwedge_{i=0}^{3} s_i
 ```
 
-A 5-flush among ≤7 cards leaves ≤2 other cards, so it rules out quads and full houses; the flush
-test runs first. The result word is `cat<<20 | 5 rank nibbles`, so a single integer compare
+Straight test, with the ace duplicated at bit 0 for the wheel:
+
+```math
+w = (r \ll 1) \vee \bigl( (r \gg 12) \wedge 1 \bigr), \qquad
+\text{straight} \iff \bigwedge_{k=0}^{4} (w \gg k) \neq 0
+```
+
+Rank counts, from a bit-sliced 2-bit adder run across the lanes $s = s_0, \dots, s_3$ ($b_1$ is
+updated before $b_0$):
+
+```math
+\begin{aligned}
+b_1 &\leftarrow b_1 \oplus (b_0 \wedge s), & \qquad \mathrm{trips} &= b_0 \wedge b_1, \\
+b_0 &\leftarrow b_0 \oplus s, & \qquad \mathrm{pairs} &= b_1 \wedge \neg b_0
+\end{aligned}
+```
+
+A 5-flush among $\le 7$ cards leaves $\le 2$ other cards, so it rules out quads and full houses; the flush
+test runs first. The result word is $(\mathrm{cat} \ll 20) \vee (\text{5 rank nibbles})$, so a single integer compare
 orders any two hands. There are no lookup tables, so it doesn't evict the solver's working set
 from L1/L2 (a 2+2-style table is over 100 MB).
 

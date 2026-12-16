@@ -9,6 +9,8 @@ pub mod clock;
 pub mod equity;
 pub mod eval;
 pub mod mccfr;
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
 
 #[cfg(feature = "python")]
 mod py {

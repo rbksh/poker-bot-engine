@@ -34,6 +34,9 @@ class TestHeadsUp(unittest.TestCase):
             last = out["frames"][-1]
             self.assertEqual(len(last["seats"][1]["hole"]), 2)
             self.assertAlmostEqual(sum(p["stack"] for p in last["seats"]), 20_000)
+            for d in out["thoughts"]:
+                self.assertEqual(d["hole"], last["seats"][1]["hole"])
+                self.assertIn("path", d)
             net += last["result"]
             json.dumps(out, default=float)
         self.assertAlmostEqual(out["net"], net)

@@ -16,9 +16,11 @@ DECISION_KEYS = ("path", "ms", "action", "amount", "acts", "probs", "nodes", "eq
                  "pos", "ev_shove", "ev_fold", "icm", "failsafe")
 
 
-def _decision(agent):
+def _decision(agent, raw):
+    """The agent's latest decision, together with what it could see when it made it."""
     rec = agent.tel.ring[-1]
-    return {k: rec[k] for k in DECISION_KEYS if k in rec}
+    return {**{k: raw[k] for k in ("hole", "board", "street", "pot")},
+            **{k: rec[k] for k in DECISION_KEYS if k in rec}}
 
 
 def _frame(table, names, show, actor=None, decision=None, **extra):
@@ -83,8 +85,7 @@ class HeadsUp:
                 self.legal = raw["legal"]
                 return {"frames": frames, "legal": self.legal, "done": False}
             reply = self.agent.act(raw)
-            self.thoughts.append({"street": raw["street"], "board": raw["board"],
-                                  "pot": raw["pot"], **_decision(self.agent)})
+            self.thoughts.append(_decision(self.agent, raw))
 
     def _finish(self, frames, showdown):
         self.steps = None
@@ -134,8 +135,7 @@ class SitAndGo:
                 seat, raw = self.pending
                 reply = self.table.bots[seat].act(raw)
                 if seat == 0:
-                    decision = {**_decision(self.agent), "hole": raw["hole"],
-                                "street": raw["street"], "board": raw["board"], "pot": raw["pot"]}
+                    decision = _decision(self.agent, raw)
                 self.pending = self.steps.send(reply)
         except StopIteration:
             return self._finish(decision)

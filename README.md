@@ -246,29 +246,49 @@ $1 - u = y^{\gamma}$ with $\gamma = 1 / \min_j (s_j / s_i)$ makes every exponent
 Gauss–Legendre the worst relative error is $4 \times 10^{-7}$ against the exact DP, even at $500:1$
 stack ratios (tested).
 
-**In the solver.** For a heads-up subgame with T = behind₀ + behind₁ + pot, every other stack is
+**In the solver.** For a heads-up subgame with $T = \text{behind}_0 + \text{behind}_1 + \text{pot}$, every other stack is
 fixed and the deeper player's surplus is not at risk. Each terminal is fully described by
-player 0's final stack x ∈ [0, T]. We precompute, on a 17-point grid,
+player 0's final stack $x \in [0, T]$. We precompute, on a 17-point grid,
 
-```
-u_p(x) = ( ICM_p(stacks with x₀ = x + surplus₀, x₁ = T − x + surplus₁) − ICM_p(now) ) / λ,   λ = Σpayouts / Σchips
+```math
+u_p(x) = \frac{\mathrm{ICM}_p(x_0, x_1) - \mathrm{ICM}_p(\text{now})}{\lambda}, \qquad
+\lambda = \frac{\sum \text{payouts}}{\sum \text{chips}}
 ```
 
-and the Rust solver interpolates linearly at each terminal. Dividing by λ puts utilities in
+where the two players' final stacks are
+
+```math
+x_0 = x + \text{surplus}_0, \qquad x_1 = T - x + \text{surplus}_1
+```
+
+and the Rust solver interpolates linearly at each terminal. Dividing by $\lambda$ puts utilities in
 "ICM chips", the same scale as cEV, so RM+ regret magnitudes are comparable with ICM on or off.
 The game is no longer zero-sum: chips lost by both players flow to the rest of the field, which
 is the whole point of ICM. MCCFR still runs on it, and the result is the risk-averse play you want.
 
 **Blind escalation** reaches the decision through three channels. (1) Effective stack in bb
-selects the regime: the table's depth buckets, then push/fold at ≤15bb. (2) Antes and blinds are
+selects the regime: the table's depth buckets, then push/fold at $\le 15$ bb. (2) Antes and blinds are
 dead money in every push/fold and all-in EV, so steals widen as levels rise. (3) ICM is always
 evaluated on current stacks, so bubble factors move as stacks shrink relative to the field.
 Not implemented: future-game simulation (FGS), i.e. the cost of blinding down over the next orbits.
 
-```python
-def dollar_ev(action, state):                      # what every all-in / CFR terminal computes
-    return sum(P(outcome | action) * ICM(stacks_after(outcome)) for outcome in outcomes(action))
-# call iff e >= (ICM(fold) - ICM(lose)) / (ICM(win) - ICM(lose)); bubble factor = loss/gain
+**Decision rule.** Every all-in and CFR terminal computes, over the outcomes $\omega$ of action $a$,
+
+```math
+\mathrm{EV}_{\$}(a) = \sum_{\omega} P(\omega \mid a)\, \mathrm{ICM}\bigl( \text{stacks after } \omega \bigr)
+```
+
+Call if and only if
+
+```math
+e \ge \frac{\mathrm{ICM}(\text{fold}) - \mathrm{ICM}(\text{lose})}{\mathrm{ICM}(\text{win}) - \mathrm{ICM}(\text{lose})}
+```
+
+The bubble factor is the ratio of what a loss costs to what a win gains:
+
+```math
+\text{bubble factor} = \frac{\text{loss}}{\text{gain}}
+= \frac{\mathrm{ICM}(\text{fold}) - \mathrm{ICM}(\text{lose})}{\mathrm{ICM}(\text{win}) - \mathrm{ICM}(\text{fold})}
 ```
 
 **Chip-scored events.** Pass no payouts, or a flat structure, and ICM switches off

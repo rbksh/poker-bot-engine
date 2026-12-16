@@ -1,0 +1,26 @@
+/* Phones and narrow windows. */
+@media (max-width: 860px) {
+  .table-fig { aspect-ratio: 5 / 3; }
+}
+@media (max-width: 680px) {
+  :root { --row: 24px; }
+  body { font-size: 13px; }
+  .doc { padding-top: 24px; }
+  .sheet { padding: 0 14px 0 34px; }
+  .l::before { left: -32px; width: 22px; font-size: 8px; }
+  .controls .chip { flex: 1 1 10ch; min-width: 0; padding: 8px 1ch; }
+  .sizing { grid-template-columns: auto 1fr; row-gap: 8px; }
+  .sizing input[type="range"] { grid-column: 1 / -1; grid-row: 2; height: 40px; }
+  .sizing span { grid-column: 1 / -1; }
+  .sizing button.t { padding: 6px .5ch; }
+  .bars > div { grid-template-columns: 14ch 1fr 5ch; column-gap: 1ch; }
+  .log li { grid-template-columns: 8ch 1fr; }
+  .table-fig { aspect-ratio: 4 / 5; margin-left: -20px; }
+  .table-fig.duel { aspect-ratio: 1; }
+  .felt { inset: 12% 14%; border-radius: 45%; }
+  .seat { font-size: 10px; width: 12ch; }
+  .duel .seat { font-size: 12px; }
+  .table-fig:not(.duel) .board { gap: 3px; }
+  .table-fig:not(.duel) .board .cd { width: 28px; height: 40px; font-size: 13px; }
+  .table-fig:not(.duel) .board .cd i { font-size: 14px; }
+}

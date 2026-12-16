@@ -112,6 +112,7 @@ class Table:
         self.violations = 0
         self.hand_no = 0
         self.tournament = tournament
+        self.state = None
         self.pids = [f"p{i}" for i in range(len(bots))]
 
     def _raw(self, seat, st):
@@ -188,6 +189,7 @@ class Table:
         return ev["kind"] in ("bet", "raise", "allin") and st["bet"][seat] > cur
 
     def _round(self, st, order):
+        """One betting round, as a generator: yields (seat, observation), expects the action back."""
         live = lambda i: st["in_hand"][i] and not st["folded"][i]  # noqa: E731
         can_act = lambda i: live(i) and st["stack"][i] > 0  # noqa: E731
         for i in order:
@@ -205,14 +207,30 @@ class Table:
             k += 1
             if i not in pending:
                 continue
-            raw = self._raw(i, st)
-            a = self.bots[i].act(raw)
+            a = yield i, self._raw(i, st)
             if self._apply(i, st, a):
                 acted = {i}
             else:
                 acted.add(i)
 
     def play_hand(self, button):
+        """Play one full hand, asking `self.bots` for every action."""
+        steps = self.hand_steps(button)
+        reply = None
+        while True:
+            try:
+                seat, raw = steps.send(reply)
+            except StopIteration as done:
+                return done.value
+            reply = self.bots[seat].act(raw)
+
+    def hand_steps(self, button):
+        """Deal one hand as a generator, pausing at every decision.
+
+        Yields (seat, observation) and expects the action dict via `send`; returns the showdown.
+        This lets a caller that cannot answer synchronously (a person at a UI) drive the same
+        dealer. `self.state` exposes the full table state for viewers.
+        """
         n = len(self.bots)
         self.hand_no += 1
         in_hand = [s > 0 for s in self.stacks]
@@ -223,6 +241,7 @@ class Table:
               "folded": [not x for x in in_hand], "in_hand": in_hand, "hole": [[] for _ in range(n)],
               "board": [], "street": "preflop", "history": [], "last_raise": self.bb,
               "raise_open": [True] * n}
+        self.state = st
         for i in seats:
             st["hole"][i] = [deck.pop(), deck.pop()]
         k = seats.index(button)
@@ -237,7 +256,7 @@ class Table:
             st["history"].append({"seat": seat, "street": "preflop", "kind": "post", "amount": st["bet"][seat]})
         pre = (cw[2:] + cw[:2]) if len(seats) > 2 else cw
         post = cw[1:] + cw[:1]
-        self._round(st, pre)
+        yield from self._round(st, pre)
         for street, ncards in (("flop", 3), ("turn", 1), ("river", 1)):
             if sum(1 for i in seats if not st["folded"][i]) <= 1:
                 break
@@ -247,7 +266,7 @@ class Table:
             for _ in range(ncards):
                 st["board"].append(deck.pop())
             if sum(1 for i in seats if not st["folded"][i] and st["stack"][i] > 0) >= 2:
-                self._round(st, post)
+                yield from self._round(st, post)
         while len(st["board"]) < 5 and sum(1 for i in seats if not st["folded"][i]) > 1:
             st["board"].append(deck.pop())
         showdown = self._settle(st, seats)

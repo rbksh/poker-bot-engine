@@ -62,11 +62,11 @@ middle ground if the host is known to be AVX2-capable.
 
 | # | Layer | Module(s) | Hot-path cost |
 |---|---|---|---|
-| 1 | Protocol | `protocol.py` | dict → dataclasses, O(players + history) |
-| 2 | State | `state.py`, `ranges.py` | O(1326) per new action event (numpy) |
-| 3 | Equity | `eval.rs`, `equity.rs` | ~25 int ops/eval, rayon over 1024-sample chunks |
-| 4 | Strategy | `strategy.py`, `mccfr.rs`, `preflop.py`, `pushfold.py`, `opponent.py` | table O(1); push/fold ~15 ms; MCCFR = time budget |
-| 5 | Controls | `icm.py`, `controls.py` | ICM curve 17 points × O(n·m·Q) |
+| 1 | Protocol | `protocol.py` | dict → dataclasses, $O(\text{players} + \text{history})$ |
+| 2 | State | `state.py`, `ranges.py` | $O(1326)$ per new action event (numpy) |
+| 3 | Equity | `eval.rs`, `equity.rs` | $\approx 25$ int ops/eval, rayon over 1024-sample chunks |
+| 4 | Strategy | `strategy.py`, `mccfr.rs`, `preflop.py`, `pushfold.py`, `opponent.py` | table $O(1)$; push/fold $\approx 15$ ms; MCCFR = time budget |
+| 5 | Controls | `icm.py`, `controls.py` | ICM curve: 17 points, each $O(n \cdot m \cdot Q)$ |
 | 6 | Telemetry | `telemetry.py` | ring buffer + buffered JSONL; never touches stdio |
 
 Data flow per decision: `raw → from_raw → HandState.observe (new events → Dirichlet counts and range
@@ -89,7 +89,7 @@ more than a passive action costs.
   results are bit-reproducible regardless of thread count.
 * **Memory.** Infosets live in an arena `Vec<Node>`: 68 B each (`u8` action count, `[f32; 8]` regrets,
   `[f32; 8]` strategy sums), indexed by a `HashMap<u64, u32>` with an identity hasher (keys are
-  already splitmix64-mixed). The traversal itself allocates nothing: actions, σ and child values are
+  already splitmix64-mixed). The traversal itself allocates nothing: actions, $\sigma$ and child values are
   stack arrays of `MAX_A = 8`. The arena can reallocate during recursion, so nodes are re-borrowed
   by index after child calls, never held by reference across them.
 * **Hash collisions.** If a key reappears with a different action count, the node is reset (same

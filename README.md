@@ -132,6 +132,87 @@ stack, the blinds keep rising, and you are out when your chips are gone. Prizes 
 place. A **sit-and-go** (SNG) is a small tournament at one table. That difference changes correct
 play, which is what the ICM section is about.
 
+## The maths behind one decision
+
+Luck decides single hands. Over thousands of hands, the player whose decisions are worth more on
+average wins. That average is called **expected value**.
+
+### Equity
+
+Your **equity** $e$ is your share of the pot on average if the cards were simply dealt out. Pocket
+aces against pocket kings (AhAs vs KdKc) have $e = 0.81255$, so aces still lose almost one time in
+five.
+
+Computers often estimate equity by **Monte Carlo simulation**: deal the unknown cards at random many
+times and count. More samples give a steadier answer. One run of `learn/02_equity.py` gave:
+
+| Samples | Estimate for aces vs kings |
+|---|---|
+| 100 | 0.8300 |
+| 1,000 | 0.8175 |
+| 10,000 | 0.8096 |
+| 100,000 | 0.8130 |
+
+The typical error shrinks with the square root of the number of samples $n$, so ten times the accuracy
+costs a hundred times the work:
+
+```math
+\mathrm{SE} = \sqrt{\frac{e (1 - e)}{n}}
+```
+
+(This treats each sample as a win or a loss; ties make the real error slightly smaller.)
+
+### Pot odds: when to call
+
+Suppose the pot is $P$ (including the opponent's bet), calling costs $C$, and no more betting can
+follow. The expected value of calling, compared with folding, is
+
+```math
+\mathrm{EV}(\text{call}) = e\, P - (1 - e)\, C
+```
+
+Calling is right when that is at least zero:
+
+```math
+e \ge \frac{C}{P + C}
+```
+
+**Example.** The pot holds 100 and your opponent bets 50. Now $P = 150$ and $C = 50$, so you need
+$e \ge 50 / 200 = 0.25$. With four cards to a flush on the flop, nine cards complete it. Seeing both
+remaining cards, you get there with probability
+
+```math
+1 - \frac{38}{47} \cdot \frac{37}{46} \approx 0.35
+```
+
+If the flush always wins and the opponent is already all-in, that is a clear call.
+
+### Bluffing: how often
+
+If you only bet strong hands, opponents fold and you win little. If you bluff too much, they call and
+you lose. With a bet of $B$ into a pot of $P$, the caller risks $B$ to win $P + B$. The caller is
+indifferent when the share of bluffs among your bets is
+
+```math
+\beta = \frac{B}{P + 2B}
+```
+
+Betting 50 into 10 gives $\beta = 50 / 110 \approx 0.45$. Nobody types this rule into the bot. Its
+solver finds approximately the same answer by itself, as shown in
+[Postflop: real-time MCCFR](#postflop-real-time-mccfr).
+
+### Ranges: thinking in possibilities
+
+You can't see an opponent's cards, so you consider every hand they might hold and how likely each one
+is. That weighted list is their **range**. Each action changes it: a big raise makes strong hands (and
+some bluffs) more likely. This is Bayes' rule, where $h$ is a hand and $a$ is the action just seen:
+
+```math
+P(h \mid a) = \frac{P(a \mid h)\, P(h)}{\sum_{h'} P(a \mid h')\, P(h')}
+```
+
+The bot keeps a weight for all 1,326 hands for every player at the table.
+
 ## Directory structure
 
 ```

@@ -213,6 +213,85 @@ P(h \mid a) = \frac{P(a \mid h)\, P(h)}{\sum_{h'} P(a \mid h')\, P(h')}
 
 The bot keeps a weight for all 1,326 hands for every player at the table.
 
+## What a poker bot is
+
+A poker bot is a program that receives a description of the game and returns one legal action. It
+doesn't look at a screen or touch real cards. A dealer program (the **simulator**) sends it data, the
+bot replies, and the simulator applies the reply.
+
+```
+simulator: "your turn"  →  bot decides  →  {"action": "raise", "amount": 6.0}  →  simulator continues
+```
+
+The message contains only what a human player would know: your own cards, the board, the pot, everyone's
+stacks, the legal actions, and what has happened so far. The bot never sees the opponents' cards. A
+shortened example in this project's format:
+
+```json
+{
+  "hand_id": "42", "hero_seat": 0, "button_seat": 0,
+  "hole": ["Ah", "Kd"], "board": ["As", "7c", "2d"],
+  "pot": 6.0, "sb": 0.5, "bb": 1.0,
+  "players": [{"seat": 0, "stack": 97.0}, {"seat": 1, "stack": 97.0}],
+  "legal": {"can_check": true, "call_amount": 0, "min_raise_to": 1.0, "max_raise_to": 97.0},
+  "history": []
+}
+```
+
+"Hero" is the usual poker term for the player whose point of view we take, so here it means the bot.
+
+### Kinds of bots
+
+| Kind | How it decides | Weakness |
+|---|---|---|
+| Rule-based | Fixed rules such as "raise with strong hands" | Predictable, so easy to exploit |
+| Equity-based | Estimates its chance of winning and compares it with the pot odds | Ignores bluffing and future bets |
+| Game-theory | Computes a balanced strategy that is hard to exploit | Expensive to compute |
+| Exploitative | Learns an opponent's mistakes and attacks them | Can be exploited back if it guesses wrong |
+
+This project is mainly a game-theory bot, with a careful exploitative adjustment on top. The simulator
+includes simple rule-based bots to play against:
+
+| Opponent | Style |
+|---|---|
+| `CallingStation` | Never folds and never raises |
+| `Maniac` | Raises very often, whatever it holds |
+| `Nit` | Plays only strong hands |
+| `TAG` | "Tight-aggressive": selective, but bets its good hands |
+
+### How this bot plays one turn
+
+1. **Read** the message and convert it to the internal format.
+2. **Update** what it knows: positions, each player's range, and each opponent's habits.
+3. **Choose a method** for the situation (see the table below).
+4. **Adjust** slightly if an opponent has shown a clear weakness.
+5. **Pick** an action, then correct it if needed so that it is always legal.
+6. **Log** the decision and reply.
+
+| Situation | Method |
+|---|---|
+| Preflop, facing an all-in or a very large bet | Compare equity with the exact price of calling |
+| Preflop, short stack, nobody has entered the pot | Solve the "all-in or fold" game |
+| Preflop, anything else | Look up a precomputed table |
+| After the flop, one opponent | Solve the rest of the hand live with MCCFR |
+| After the flop, several opponents | Compare equity with the price of calling, or bet strong hands |
+| Anything goes wrong | Check if free, otherwise fold |
+
+### Why the bot rolls dice
+
+The solver's answer is usually a set of probabilities, not one action. In one hand from
+`learn/07_watch_the_bot.py`, the bot held 5♦ J♣ on a board of A♠ Q♦ 9♠ 8♦, facing a bet of 2.2:
+
+| Action | Probability |
+|---|---|
+| Fold | 21% |
+| Call 2.2 | 50% |
+| Raise (three sizes) | 24% |
+| All-in | 6% |
+
+(The figures are rounded.) It drew a random number and folded. Mixing like this is deliberate: a player
+who always does the same thing in the same spot gives away information.
+
 ## Directory structure
 
 ```

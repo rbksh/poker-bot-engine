@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 # Local decision logs (NLHE_LOG)
 *.jsonl
+# Built web demo (tools/build_site.py)
+_site/

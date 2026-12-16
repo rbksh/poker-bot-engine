@@ -15,6 +15,7 @@
 //! This file is a line-by-line port of `python/nlhe_bot/_core_py.py::mccfr_solve`; the Python
 //! version is the executable spec and the two must stay in lockstep.
 
+use crate::clock::Stopwatch;
 use crate::cards::{bit, id_bit, ids_of, mask_of, mix, Card, Rng, WeightedRange};
 use crate::equity::equity_kernel;
 use crate::eval::evaluate;
@@ -406,7 +407,7 @@ pub struct SolveResult {
 }
 
 pub fn solve(spec: &SubgameSpec) -> SolveResult {
-    let start = std::time::Instant::now(); // includes root bucketing in the budget
+    let start = Stopwatch::start(); // includes root bucketing in the budget
     assert!(spec.bet_fracs.len() <= MAX_A - 3, "too many bet sizes");
     assert!((3..=5).contains(&spec.board.len()), "postflop only");
     let game = Game::new(spec);
@@ -455,7 +456,7 @@ pub fn solve(spec: &SubgameSpec) -> SolveResult {
             });
             for it in 1..=per_thread {
                 if it & 255 == 0 && spec.time_limit > 0.0
-                    && start.elapsed().as_secs_f64() > spec.time_limit
+                    && start.secs() > spec.time_limit
                 {
                     break;
                 }

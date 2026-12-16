@@ -5,6 +5,7 @@
 //! Python where it is cheap and easy to iterate between 5-minute submissions.
 
 pub mod cards;
+pub mod clock;
 pub mod equity;
 pub mod eval;
 pub mod mccfr;

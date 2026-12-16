@@ -1,0 +1,41 @@
+/* Exhibits sit on black. `.screen` swaps the colour tokens (paper.css), so everything inverts. */
+.screen { background: var(--paper); color: var(--ink); padding: var(--row) 0 calc(2 * var(--row)); }
+:root[data-theme="dark"] .screen { --paper: #000; border-block: 1px solid var(--faint); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 13px 2ch; min-height: 54px; padding: 13px 0; }
+.controls .chip { min-width: 12ch; }
+.sizing { display: grid; grid-template-columns: auto 1fr 11ch auto; align-items: center; gap: 0 2ch; padding-bottom: 14px; }
+.sizing input { font: inherit; color: inherit; min-width: 0; }
+.sizing input[type="number"] {
+  width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--ink);
+  border-radius: 0; padding: 0 .5ch; text-align: right; appearance: textfield;
+}
+.sizing input[type="range"] { appearance: none; width: 100%; height: 27px; margin: 0; background: transparent; cursor: pointer; }
+.sizing input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--ink); }
+.sizing input[type="range"]::-moz-range-track { height: 1px; background: var(--ink); }
+.sizing input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 10px; height: 20px; margin-top: -10px; background: var(--ink); border: 0; border-radius: 0;
+}
+.sizing input[type="range"]::-moz-range-thumb { width: 10px; height: 20px; background: var(--ink); border: 0; border-radius: 0; }
+
+.log {
+  list-style: none; margin: 0 0 13px; padding: 0 1ch; height: calc(5 * var(--row)); overflow-y: auto;
+  border-left: 1px solid var(--faint);
+}
+.log li { display: grid; grid-template-columns: 10ch 1fr; column-gap: 2ch; }
+.log li span:first-child { color: var(--muted); }
+
+/* Exhibit C: the decision printout. Heights are reserved so live updates do not move the page. */
+.why-cards { display: flex; flex-wrap: wrap; gap: 8px; min-height: 66px; padding: 4px 0; align-items: center; }
+.why-cards .sep { color: var(--muted); padding: 0 1ch; }
+#why-method { min-height: calc(2 * var(--row)); }
+.bars { min-height: calc(6 * var(--row)); }
+.bars > div { display: grid; grid-template-columns: 18ch 1fr 6ch; column-gap: 2ch; align-items: center; }
+.bars .track { height: 11px; border: 1px solid var(--faint); }
+.bars .track i { display: block; height: 100%; background: var(--ink); }
+.bars .pct { text-align: right; }
+details summary { cursor: pointer; }
+pre {
+  font: inherit; font-size: 12px; margin: 0; padding: 1ch; max-height: 300px; overflow: auto;
+  border: 1px solid var(--faint); white-space: pre-wrap; overflow-wrap: anywhere;
+}

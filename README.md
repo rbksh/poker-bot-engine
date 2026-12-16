@@ -167,8 +167,13 @@ S(I,a) \leftarrow S(I,a) + t\, \sigma^t(I,a), \qquad
 * Later streets: hand strength vs a fixed 24-combo probe of the opposing range (imperfect recall,
   as in Pluribus).
 
-**Action abstraction.** {fold, check/call, 0.33/0.66/1.0 × pot (raises sized on the pot after
-calling), all-in}. Bets are floored at min-raise, sizes within 2% of a shove collapse into all-in,
+**Action abstraction.** With $P$ the pot (raises are sized on the pot after calling), the action set is
+
+```math
+\mathcal{A} = \lbrace \text{fold},\ \text{check/call},\ 0.33P,\ 0.66P,\ 1.0P,\ \text{all-in} \rbrace
+```
+
+Bets are floored at min-raise, sizes within 2% of a shove collapse into all-in,
 duplicates are removed, and raises are capped at 3 per street.
 
 **ICM inside the solver.** In ICM mode, terminal utilities come from an ICM curve, not chips (see
@@ -176,13 +181,13 @@ below). The solver therefore finds the $EV equilibrium directly. A cEV strategy 
 bolted on afterwards is not the same thing.
 
 **Verified behaviour** (`tests/test_core.py::test_river_polarisation`). On a river where the hero
-holds nuts or air against a bluff-catching range, nuts bet ~100% (83% shove) and air bluffs ~40%.
-The indifference solution for a 5× pot shove is bluffs : value = 0.45 : 0.55, and the result is
+holds nuts or air against a bluff-catching range, nuts bet $\approx 100$% (83% shove) and air bluffs $\approx 40$%.
+The indifference solution for a $5\times$ pot shove is $\text{bluffs} : \text{value} = 0.45 : 0.55$, and the result is
 within abstraction and sampling error of that.
 
 **Multiway pots** (3+ players) don't go through CFR, because 3-player CFR has no equilibrium
 guarantee and the tree explodes. They use equity vs the joint ranges with value and pot-odds
-thresholds, with calls priced under ICM when ≥30% of the stack is at risk.
+thresholds, with calls priced under ICM when $\ge 30$% of the stack is at risk.
 
 ## Preflop
 

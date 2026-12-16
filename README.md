@@ -377,6 +377,92 @@ ranges, so the result is a good approximation to real poker, not a perfect solut
 This project uses ideas from that line of work at a scale that runs on one ordinary computer. It makes
 no claim to match those systems.
 
+## How this bot trains
+
+"Training" often means feeding a neural network millions of examples. This bot has **no neural network**
+and has never studied human hands. Its knowledge comes from three places, at three different times.
+
+| When | What happens | What is kept |
+|---|---|---|
+| **Before any game** | Tables are generated once and saved in `assets/` | Kept permanently |
+| **During each postflop decision** | The solver plays the current spot against itself | Discarded after the decision |
+| **During a match** | Opponents' actions are counted | Discarded at a new table |
+
+**1. Before the game.** `tools/gen_tables.py` estimates how often each of the 169 starting-hand classes
+beats each other class. `tools/gen_preflop.py` then builds the preflop table. The shipped table follows
+published frequency targets, so it is a sensible baseline and not a solved strategy.
+
+**2. During a postflop decision.** This is the self-play part. Every time it faces one opponent after the
+flop, the bot starts with no strategy at all and repeats this loop until its time runs out:
+
+1. Deal both players random hands from their estimated ranges, and deal the rest of the board.
+2. Play the hand out using the current strategy for both sides.
+3. For one player, measure how much better each alternative action would have been.
+4. Add that to the regrets, so better actions are chosen more often next time.
+5. After the loop, use the *average* strategy across all the repetitions.
+
+On the Rust backend this reached about 563,000 repetitions per second in the benchmark below. Stopping
+at any moment still gives a usable answer, and more time gives a better one.
+
+**3. During the match.** The bot counts how often each opponent folds, calls and raises in each kind of
+situation, and shifts its estimates accordingly.
+
+### Seeing it work
+
+`learn/04_mccfr_river.py` gives the bot either the best possible hand or a worthless one on the last
+card, with 10 in the pot and 50 left to bet. Nobody tells it to bluff. One run produced:
+
+| Hand | Check | Smaller bets | All-in |
+|---|---|---|---|
+| Best hand (K♥ K♦) | 0% | 17% | 83% |
+| Worthless (J♣ 9♣) | 61% | 7% | 32% |
+
+It discovered that strong hands should bet, and that *some* worthless hands should bet too.
+
+## Why tournament chips are not money
+
+In a tournament, doubling your chips does not double your expected prize, because you can't win more than
+first place. Losing all your chips, however, costs you everything. The **Independent Chip Model (ICM)**
+converts chip stacks into expected prize money.
+
+For example, with four players left, a prize pool of 100 and payouts of 50, 30 and 20:
+
+| Stack | Share of chips | ICM value |
+|---|---|---|
+| 4,000 | 40.0 | 33.6 |
+| 3,000 | 30.0 | 29.5 |
+| 2,000 | 20.0 | 23.6 |
+| 1,000 | 10.0 | 13.3 |
+
+The big stack's chips are worth less each and the short stack's are worth more. So a chip you might lose
+is worth more than a chip you might win, and you need a better hand to risk your tournament. The ratio
+between the two is the **bubble factor** $f$. For an even-money all-in, the equity you need is
+
+```math
+e \ge \frac{f}{1 + f}
+```
+
+With $f = 1$ (a cash game) that is 50%. In the example above, the shortest stack risking all 1,000
+chips against the leader has $f = 1.57$, so it needs about 61%.
+
+## Learning an opponent's habits
+
+Suppose an opponent folds to your first three bets. Do they fold too much, or was it chance? The bot
+starts by assuming everyone is roughly normal, then moves away from that assumption only as evidence
+builds up. In `learn/06_opponent_model.py`, the normal fold rate is 0.42 and one simulated opponent folds
+more often than that:
+
+| Hands seen | Estimated fold rate | Uncertainty | Adjustment |
+|---|---|---|---|
+| 1 | 0.46 | 0.13 | 0 |
+| 5 | 0.53 | 0.12 | 0 |
+| 10 | 0.59 | 0.10 | 0.077 |
+| 20 | 0.65 | 0.08 | 0.141 |
+| 60 | 0.73 | 0.05 | 0.187 |
+
+Early on the bot does nothing, because the evidence could be noise. Later it bluffs this opponent more.
+The adjustment has a cap, because leaning too hard on a guess makes the bot itself easy to exploit.
+
 ## Directory structure
 
 ```

@@ -56,6 +56,82 @@ The last row is the important one. As configured, this bot is a study of *strong
 think*. Meeting a one-millisecond limit would mean moving the expensive solving offline and shipping
 the answers as lookup tables, as the preflop table already does.
 
+## Poker from zero
+
+No-Limit Texas Hold'em uses a standard 52-card deck. Each player gets two private cards (**hole
+cards**), and up to five shared cards (**the board**) are dealt face up. You win the chips in the
+middle (**the pot**) in one of two ways:
+
+1. **Showdown:** you hold the best five-card hand made from your two cards and the board.
+2. **Everyone else folds:** you win without showing your cards. This is why bluffing works.
+
+### How a hand plays out
+
+1. **Blinds.** Two players post forced bets, the **small blind** and the **big blind** (bb), so there
+   is always something to fight for. Some games add a small forced **ante**.
+2. **Preflop.** Everyone gets two hole cards, followed by a round of betting.
+3. **Flop.** Three board cards are dealt, followed by betting.
+4. **Turn.** A fourth board card is dealt, followed by betting.
+5. **River.** The fifth and last board card is dealt, followed by a final round of betting.
+6. **Showdown.** The remaining players compare hands.
+
+On your turn you can:
+
+| Action | Meaning |
+|---|---|
+| **Fold** | Give up the hand and any chips already put in |
+| **Check** | Pass, when there is no bet to match |
+| **Call** | Match the current bet |
+| **Bet / raise** | Put in more, forcing the others to respond |
+| **All-in (shove)** | Bet everything you have; "no-limit" means this is always allowed |
+
+### Hand rankings
+
+Strongest first, with the number of ways to make each from five cards:
+
+| Hand | Example | Combinations |
+|---|---|---|
+| Straight flush | 9♥ 8♥ 7♥ 6♥ 5♥ | 40 |
+| Four of a kind (quads) | A♠ A♥ A♦ A♣ 7♦ | 624 |
+| Full house | K♠ K♥ K♦ 4♣ 4♠ | 3,744 |
+| Flush | A♣ J♣ 8♣ 5♣ 2♣ | 5,108 |
+| Straight | 10♠ 9♦ 8♣ 7♥ 6♠ | 10,200 |
+| Three of a kind (trips) | Q♠ Q♥ Q♦ 9♣ 3♠ | 54,912 |
+| Two pair | J♠ J♦ 6♥ 6♣ A♠ | 123,552 |
+| One pair | 8♠ 8♣ K♦ 7♥ 2♠ | 1,098,240 |
+| High card | A♦ J♠ 9♣ 6♥ 3♦ | 1,302,540 |
+
+These add up to every possible five-card hand:
+
+```math
+\binom{52}{5} = 2{,}598{,}960
+```
+
+### Starting hands
+
+There are 1,326 possible pairs of hole cards. Before the flop the specific suits don't matter, only
+whether the two cards share one, so they collapse into 169 **classes**: 13 pairs, 78 suited hands and
+78 offsuit hands.
+
+```math
+\binom{52}{2} = 1326, \qquad 13 + 78 + 78 = 169
+```
+
+Those two numbers appear throughout the code. "AKs" means ace-king suited and "AKo" means offsuit.
+
+### Position
+
+The **dealer button** moves one seat each hand. Acting later is an advantage, because you see what
+others do first. Six-player seats, in preflop order, are UTG (first to act), HJ, CO, BTN (the
+button), SB and BB. The same hand can be a fold from UTG and a raise from BTN.
+
+### Cash games and tournaments
+
+In a **cash game**, chips are money and you can buy more. In a **tournament**, you start with a fixed
+stack, the blinds keep rising, and you are out when your chips are gone. Prizes depend on finishing
+place. A **sit-and-go** (SNG) is a small tournament at one table. That difference changes correct
+play, which is what the ICM section is about.
+
 ## Directory structure
 
 ```

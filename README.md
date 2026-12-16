@@ -463,6 +463,56 @@ more often than that:
 Early on the bot does nothing, because the evidence could be noise. Later it bluffs this opponent more.
 The adjustment has a cap, because leaning too hard on a guess makes the bot itself easy to exploit.
 
+## Try it yourself
+
+The `learn/` folder has seven short programs, one per idea. Run them from the project folder after
+`pip install numpy`. They work without Rust, only more slowly.
+
+| Idea from this guide | Run this | Full detail below |
+|---|---|---|
+| Reading and ranking hands | `python learn/01_cards_and_evaluator.py` | [Bitboards](#bitboards) |
+| Equity by simulation | `python learn/02_equity.py` | [The 6 layers](#the-6-layers) |
+| All-in or fold with a short stack | `python learn/03_push_fold_nash.py` | [Preflop](#preflop) |
+| Self-play with MCCFR | `python learn/04_mccfr_river.py` | [Postflop](#postflop-real-time-mccfr) |
+| Chips versus prize money | `python learn/05_icm.py` | [ICM](#icm-cev--ev) |
+| Learning an opponent | `python learn/06_opponent_model.py` | [Exploitation](#exploitation-dirichlet-model) |
+| Watching the whole bot think | `python learn/07_watch_the_bot.py` | [Verified vs. not](#verified-vs-not) |
+
+### Why two programming languages?
+
+Python is quick to write and easy to change, which suits the decision logic. Rust runs much faster,
+which suits the parts repeated millions of times: ranking hands, simulating deals and solving. The same
+core also exists in pure Python, so the bot still runs where compiled code isn't allowed.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **bb** | Big blind, the usual unit for stack sizes. "15 bb" means 15 big blinds |
+| **bb/100** | Average big blinds won per 100 hands, the usual measure of win rate |
+| **3-bet** | The second raise preflop: one player opens, another re-raises |
+| **Air** | A hand with almost no chance of winning at showdown |
+| **Blocker** | A card in your hand that makes certain opposing hands less likely |
+| **Bubble** | The stage just before the remaining players reach the prizes |
+| **Card removal** | Accounting for the fact that a card you can see can't be in someone else's hand |
+| **cEV / $EV** | Expected value in chips / in prize money |
+| **Effective stack** | The smaller of two stacks: the most either player can lose to the other |
+| **EHS** | Expected hand strength: the average chance of winning against a range |
+| **Fictitious play** | Both sides repeatedly play their best reply to the other's average strategy |
+| **Heads-up (HU)** | Only two players |
+| **Infoset** | Everything a player can see at one decision point |
+| **Nuts** | The best possible hand on the current board |
+| **Push/fold** | Short-stack play where the only options are all-in or fold |
+| **Range** | All the hands a player might hold, with a weight for each |
+| **RM+** | Regret matching+, a version of regret matching that resets negative totals to zero |
+| **Runout** | The board cards still to come |
+| **SNG** | Sit-and-go, a small tournament that starts when the seats fill |
+| **Steal** | Raising mainly to win the blinds when the others fold |
+
+---
+
+The rest of this document is the technical reference.
+
 ## Directory structure
 
 ```

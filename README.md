@@ -292,6 +292,91 @@ The solver's answer is usually a set of probabilities, not one action. In one ha
 (The figures are rounded.) It drew a random number and folded. Mixing like this is deliberate: a player
 who always does the same thing in the same spot gives away information.
 
+## How a bot finds a good strategy
+
+Chess programs can see the whole board. In poker the opponent's cards are hidden, so there is no
+single "best move" for a position. What you should do with a strong hand depends on what you would do
+with a weak one, because the opponent sees only your actions.
+
+### The target: Nash equilibrium
+
+A **strategy** $\sigma$ gives a probability to every action in every situation. Two strategies form a
+**Nash equilibrium** when neither player can gain by changing theirs alone. Writing $u_1$ for player
+1's average winnings and $u_2$ for player 2's:
+
+```math
+u_1(\sigma_1^{*}, \sigma_2^{*}) \ge u_1(\sigma_1, \sigma_2^{*}), \qquad
+u_2(\sigma_1^{*}, \sigma_2^{*}) \ge u_2(\sigma_1^{*}, \sigma_2)
+\qquad \text{for all } \sigma_1, \sigma_2
+```
+
+In rock-paper-scissors, the equilibrium is to play each option one third of the time. In a two-player
+game where one side's win is the other's loss, an equilibrium strategy can't lose on average (when
+both players take each seat equally often), whatever the opponent does. Poker players call this
+**GTO**, for "game-theory optimal".
+
+With three or more players that guarantee disappears, which is why this bot handles multiway pots
+differently.
+
+### The method: learning from regret
+
+**Regret** asks: "how much better would I have done with another action?" The bot plays against itself,
+adds up its regrets, and plays each action in proportion to its positive regret. This is **regret
+matching**.
+
+**Example.** In rock-paper-scissors a win is $+1$, a loss is $-1$ and a tie is $0$. You play rock and
+your opponent plays paper, so you score $-1$.
+
+| You could have played | Score | Regret |
+|---|---|---|
+| Rock | $-1$ | $-1 - (-1) = 0$ |
+| Paper | $0$ | $0 - (-1) = 1$ |
+| Scissors | $+1$ | $1 - (-1) = 2$ |
+
+Next time you play rock, paper and scissors with probabilities $0$, $1/3$ and $2/3$. Your opponent
+adapts too. Over many rounds the strategies keep chasing each other, but their *average* settles
+towards one third each.
+
+### From rock-paper-scissors to poker: CFR
+
+**Counterfactual regret minimisation (CFR)** applies this at every decision point of a poker hand at
+once. A decision point is called an **information set**: everything the player can see, with the hidden
+cards left unknown.
+
+The full game is far too large to solve directly, so practical bots use three shortcuts, and this one
+uses all of them:
+
+| Shortcut | Meaning | In this bot |
+|---|---|---|
+| **Sampling** (the "MC" in MCCFR) | Visit random deals instead of every possible deal | Samples cards and opponent actions |
+| **Abstraction** | Group similar hands and allow only a few bet sizes | 8 strength buckets; three bet sizes plus all-in |
+| **Subgame solving** | Solve only the rest of the current hand | Re-solves from the current postflop decision |
+
+Why should regret lead to an equilibrium? In a two-player zero-sum game, if each player's average
+regret after $T$ rounds is at most $\varepsilon$, their average strategies are within $2 \varepsilon$
+of an equilibrium:
+
+```math
+\frac{R_1^T}{T} \le \varepsilon \ \text{ and } \ \frac{R_2^T}{T} \le \varepsilon
+\quad \Longrightarrow \quad
+(\bar{\sigma}_1, \bar{\sigma}_2) \text{ is a } 2 \varepsilon \text{-equilibrium}
+```
+
+That guarantee applies to the game actually being solved. Here that is a simplified game with estimated
+ranges, so the result is a good approximation to real poker, not a perfect solution.
+
+### Landmarks in poker AI
+
+| Year | System | Result |
+|---|---|---|
+| 2007 | CFR | The algorithm is introduced at the University of Alberta |
+| 2015 | Cepheus | Two-player *limit* hold'em is essentially solved |
+| 2017 | DeepStack, Libratus | Professionals are beaten at two-player no-limit hold'em |
+| 2019 | Pluribus | Elite professionals are beaten at six-player no-limit hold'em |
+
+This project uses ideas from that line of work at a scale that runs on one ordinary computer. It makes
+no claim to match those systems.
+
 ## Directory structure
 
 ```

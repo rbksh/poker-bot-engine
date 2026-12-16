@@ -1,5 +1,9 @@
 # nlhe-bot: tournament No-Limit Hold'em agent
 
+> **Selected for the Pittsburgh regional** of
+> [No Limit: A Bot Building Tournament](https://pokerbot.sequoiacap.com/), the 60-minute poker bot
+> contest run by Sequoia Capital, OpenAI and Citadel Securities. I built this project to test myself for it.
+
 Rust core (bitboard evaluator, parallel Monte Carlo equity, MCCFR subgame solver) behind
 PyO3, with a Python front end for state, ICM, opponent modelling and time control. A pure-Python
 mirror of the core (`_core_py.py`) has the identical API. It is the executable spec, the test
@@ -41,9 +45,10 @@ In November 2026, Sequoia Capital, OpenAI and Citadel Securities ran
 and recent graduates. Teams of one or two had 60 minutes to build a poker bot, and then the bots
 played each other with no human involved.
 
-This repository is a personal self-test for that kind of contest: how strong, fast and reliable a
-poker bot can one person put together, and which ideas matter most when the clock is running? It is
-an independent practice project, not an official entry or starter kit.
+I was selected for the Pittsburgh regional, one of three alongside the Bay Area and Boston. This
+repository is how I tested myself for the contest: how strong, fast and reliable a poker bot can one
+person put together, and which ideas matter most when the clock is running? It is an independent
+practice project, not an official entry or starter kit.
 
 ### The contest in short
 

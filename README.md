@@ -5,6 +5,35 @@ PyO3, with a Python front end for state, ICM, opponent modelling and time contro
 mirror of the core (`_core_py.py`) has the identical API. It is the executable spec, the test
 oracle, and the fallback when the sandbox rejects native extensions.
 
+**In plain words:** this is a computer program that plays No-Limit Texas Hold'em poker by itself. It
+estimates what its opponents might hold, works out a strategy that is hard to beat, and adjusts when an
+opponent shows a weakness. New to poker or to game theory? Start with the guide. Already know both? Skip
+to the reference.
+
+**Guide from the basics**
+
+1. [Why this project exists](#why-this-project-exists)
+2. [Poker from zero](#poker-from-zero)
+3. [The maths behind one decision](#the-maths-behind-one-decision)
+4. [What a poker bot is](#what-a-poker-bot-is)
+5. [How a bot finds a good strategy](#how-a-bot-finds-a-good-strategy)
+6. [How this bot trains](#how-this-bot-trains)
+7. [Why tournament chips are not money](#why-tournament-chips-are-not-money)
+8. [Learning an opponent's habits](#learning-an-opponents-habits)
+9. [Try it yourself](#try-it-yourself)
+10. [Glossary](#glossary)
+
+**Technical reference**
+
+1. [Directory structure](#directory-structure)
+2. [Build & run](#build--run)
+3. [The 6 layers](#the-6-layers)
+4. [Postflop: real-time MCCFR](#postflop-real-time-mccfr)
+5. [Preflop](#preflop)
+6. [ICM: from chips to prize money](#icm-cev--ev)
+7. [Exploitation: Dirichlet model](#exploitation-dirichlet-model)
+8. [Verified vs. not](#verified-vs-not)
+
 ## Why this project exists
 
 In November 2026, Sequoia Capital, OpenAI and Citadel Securities ran

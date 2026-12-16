@@ -136,15 +136,27 @@ from L1/L2 (a 2+2-style table is over 100 MB).
 **Game.** At each heads-up postflop decision we re-solve the subgame rooted at the current node.
 Inputs are both players' Bayesian ranges, effective stacks, and the bets already made on this street.
 
-**External-sampling MCCFR.** Iteration *t* samples chance (both hands card-removal-consistently,
-then the full runout) and alternates the traverser *i*. At *i*'s nodes every action is expanded.
-At opponent nodes one action is sampled from σᵗ, and σᵗ is added to the average with weight *t*:
+**External-sampling MCCFR.** Iteration $t$ samples chance (both hands card-removal-consistently,
+then the full runout) and alternates the traverser $i$. At the traverser's nodes every action is expanded.
+At opponent nodes one action is sampled from $\sigma^t$, and $\sigma^t$ is added to the average with weight $t$.
 
+Current strategy, where $R^{+} = \max(0, R)$ (uniform if every $R(I,a) \le 0$):
+
+```math
+\sigma^t(I,a) = \frac{R^{+}(I,a)}{\sum_{b} R^{+}(I,b)}
 ```
-σᵗ(I,a) = R⁺(I,a) / Σ_b R⁺(I,b)        (uniform if all ≤ 0)
-R(I,a)  ← max(0, R(I,a) + v(I→a) − Σ_b σᵗ(I,b)·v(I→b))       # regret-matching+
-S(I,a)  ← S(I,a) + t·σᵗ(I,a)                                   # linear averaging
-π̄(I)    = S(I,·)/ΣS(I,·)
+
+Regret-matching+ update:
+
+```math
+R(I,a) \leftarrow \max\left( 0,\; R(I,a) + v(I \to a) - \sum_{b} \sigma^t(I,b)\, v(I \to b) \right)
+```
+
+Linear averaging, and the resulting average strategy:
+
+```math
+S(I,a) \leftarrow S(I,a) + t\, \sigma^t(I,a), \qquad
+\bar{\pi}(I,a) = \frac{S(I,a)}{\sum_{b} S(I,b)}
 ```
 
 **Information abstraction.**

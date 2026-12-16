@@ -191,25 +191,35 @@ thresholds, with calls priced under ICM when $\ge 30$% of the stack is at risk.
 
 ## Preflop
 
-* `assets/preflop.bin` is 140 contexts (situation × hero position × opener position × 4 depth buckets)
-  × 169 classes × 4 actions in u8. That is 95 KB raw and 2.6 KB zlib. Lookup is one dict hit plus a
+* `assets/preflop.bin` is 140 contexts (situation $\times$ hero position $\times$ opener position $\times$ 4 depth buckets)
+  $\times$ 169 classes $\times$ 4 actions in u8. That is 95 KB raw and 2.6 KB zlib. Lookup is one dict hit plus a
   row index.
 * **The shipped contents are a baseline, not a solve.** They are built from published 6-max
   frequency targets: hands ordered by equity vs the range they face, value 3-bets plus
   suited-blocker bluffs taken from the bottom of the continuing range. Drop solver output in with
   `tools/gen_preflop.py --import DIR` (CSV per context: `hand,fold,call,raise,allin`); the format
   and lookup stay the same. This is the single highest-leverage upgrade available.
-* **≤15bb unopened → push/fold.** For each player behind, solve the heads-up ICM Nash (hero shoves,
-  they call) by fictitious play on the 169×169 equity matrix W∘E, with exact card removal
-  (`W_ij` = compatible combo pairs). This takes ~15 ms. Their call range is shrunk toward the
-  Dirichlet-observed call frequency once there is evidence. Then
 
-  `$EV(shove) = P(all fold)·V(steal) + Σ_j P(j first caller)·[e_j·V(win_j) + (1−e_j)·V(lose_j)]`.
+**Unopened at $\le 15$ bb: push/fold.** For each player behind, solve the heads-up ICM Nash (hero shoves,
+they call) by fictitious play on the $169 \times 169$ equity matrix $W \circ E$, with exact card removal
+($W_{ij}$ is the number of compatible combo pairs). This takes $\approx 15$ ms. Their call range is shrunk
+toward the Dirichlet-observed call frequency once there is evidence. Then
 
-  Verified: 10bb heads-up chip-EV gives SB push 58.2% / BB call 37.4%, against published Nash
-  ≈58/37. On a bubble, the ICM calling range shrinks by more than 5 points.
-* **Facing all-in or commit-level bets** at any depth: an exact $EV call, requiring
-  `e ≥ e* = (V_fold − V_lose)/(V_win − V_lose)`, with *e* the MC equity vs the shover's Bayesian range.
+```math
+\mathrm{EV}_{\$}(\text{shove}) = P(\text{all fold})\, V(\text{steal})
++ \sum_{j} P(j \text{ first caller}) \bigl[ e_j\, V(\text{win}_j) + (1 - e_j)\, V(\text{lose}_j) \bigr]
+```
+
+Verified: 10bb heads-up chip-EV gives SB push 58.2% / BB call 37.4%, against published Nash
+$\approx 58/37$. On a bubble, the ICM calling range shrinks by more than 5 points.
+
+**Facing all-in or commit-level bets** at any depth: an exact $EV call, requiring
+
+```math
+e \ge e^{*} = \frac{V_{\text{fold}} - V_{\text{lose}}}{V_{\text{win}} - V_{\text{lose}}}
+```
+
+with $e$ the MC equity vs the shover's Bayesian range.
 
 ## ICM: cEV → $EV
 

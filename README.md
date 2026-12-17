@@ -13,8 +13,8 @@ oracle, and the fallback when the sandbox rejects native extensions.
 
 **In plain words:** this is a computer program that plays No-Limit Texas Hold'em poker by itself. It
 estimates what its opponents might hold, works out a strategy that is hard to beat, and adjusts when an
-opponent shows a weakness. New to poker or to game theory? Start with the guide. Already know both? Skip
-to the reference.
+opponent shows a weakness. If you're new to Poker or Game Theory, you can start with the guide, else you can 
+directly skip to the reference.
 
 **Guide from the basics**
 

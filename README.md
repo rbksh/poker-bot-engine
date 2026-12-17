@@ -4,8 +4,7 @@
 > [No Limit: A Bot Building Tournament](https://pokerbot.sequoiacap.com/), the 60-minute poker bot
 > contest run by Sequoia Capital, OpenAI and Citadel Securities. I built this project to test myself for it.
 
-**[Play against the bot in your browser](https://rbksh.github.io/poker-bot-engine/)**: no install, no
-server. The real Python agent and Rust solver run on your device.
+[Try the bot here]:(https://rbksh.github.io/poker-bot-engine/)
 
 Rust core (bitboard evaluator, parallel Monte Carlo equity, MCCFR subgame solver) behind
 PyO3, with a Python front end for state, ICM, opponent modelling and time control. A pure-Python
